@@ -179,7 +179,7 @@
 <body>
   <nav class="topbar">
     <div>
-      <strong>521043S Internet of Things (Autumn 2026)</strong> &bull; Group 13 Project Report &amp; Plan
+      <strong>521043S Internet of Things (Autumn 2026)</strong> &bull; Group 13 Project Plan
     </div>
     <div>
       <a href="#intro">1. Introduction</a>
@@ -187,7 +187,7 @@
       <a href="#func">3. Functionalities</a>
       <a href="#methods">4. Methods &amp; Tools</a>
       <a href="#eval">5. Evaluation</a>
-      <a href="#results">6. Results</a>
+      <a href="#status">6. Status</a>
       <a href="https://github.com/hasibmahim/edge-ml-gesture-controller">GitHub Code</a>
       <button class="btn-print" onclick="window.print()">Print / Save PDF</button>
     </div>
@@ -196,7 +196,7 @@
   <article class="paper">
     <header class="title-block">
       <h1>Edge-ML Gesture Controller:<br/>On-Device Gesture Recognition and MQTT Control with the Pico W</h1>
-      <div class="subtitle">Project Plan &amp; Technical Documentation — Group 13</div>
+      <div class="subtitle">Project Plan — Group 13 (submitted 27 Nov 2026)</div>
       <div class="authors">Syed Amin Al Mahim, Duong Vo, Yumish Niroula</div>
       <div class="meta">
         521043S Internet of Things, University of Oulu &bull;
@@ -208,16 +208,16 @@
 
     <h2 id="intro">1. Introduction</h2>
     <p>
-      We build a small wearable or hand-held gesture controller using a Raspberry Pi Pico W fitted with the TKJ HAT (ICM-42670 6-axis IMU, SSD1306 OLED, RGB LED, buzzer, and buttons). When the user performs a hand gesture, the controller recognises it, shows immediate local feedback on the OLED, RGB LED, and buzzer, switches an actuator LED on a second Pico W over MQTT, and logs telemetry to InfluxDB and Grafana.
+      We plan to build a small wearable or hand-held gesture controller using a Raspberry Pi Pico W fitted with the TKJ HAT (ICM-42670 6-axis IMU, SSD1306 OLED, RGB LED, buzzer, and buttons). When the user performs a hand gesture, the controller will recognise it, show immediate local feedback on the OLED, RGB LED, and buzzer, switch an actuator LED on a second Pico W over MQTT, and log telemetry to InfluxDB and Grafana.
     </p>
     <p>
-      Our core research question is where the recognition should run: <em>for a microcontroller like the Pico W, does classifying gestures on the device (edge mode) instead of streaming raw sensor windows to a server (cloud mode) reduce network traffic and latency enough to matter, and what does it cost in accuracy, model size, and on-device compute time?</em> We implement both modes using the exact same feature extractor and decision tree so that the comparison isolates where the computation happens.
+      Our core research question is where the recognition should run: <em>for a microcontroller like the Pico W, does classifying gestures on the device (edge mode) instead of streaming raw sensor windows to a server (cloud mode) reduce network traffic and latency enough to matter, and what does it cost in accuracy, model size, and on-device compute time?</em> We will implement both modes using the exact same feature extractor and decision tree so that the comparison isolates where the computation happens.
     </p>
 
     <table>
-      <caption>Table 1: Course requirements and how Group 13 meets them.</caption>
+      <caption>Table 1: Course requirements and how Group 13 plans to meet them.</caption>
       <thead>
-        <tr><th>Requirement</th><th>Implementation</th><th>Category</th></tr>
+        <tr><th>Requirement</th><th>Planned approach</th><th>Category</th></tr>
       </thead>
       <tbody>
         <tr><td>Sensor data collection</td><td>ICM-42670 IMU over I2C (400 kHz): 3-axis acceleration (&plusmn;8 g) and 3-axis gyroscope (&plusmn;1000 &deg;/s) at 50 Hz</td><td>Required</td></tr>
@@ -225,7 +225,7 @@
         <tr><td>Output control</td><td>Local SSD1306 OLED text, RGB LED colour &amp; piezo buzzer per gesture; remote LED toggle on a second Pico W over MQTT</td><td>Required</td></tr>
         <tr><td>Wireless connectivity</td><td>MQTT over 2.4 GHz Wi-Fi (<code>umqtt.simple</code> on Pico W, Mosquitto broker)</td><td>Optional 1</td></tr>
         <tr><td>Edge machine learning</td><td>Decision tree trained on group recordings, exported to native MicroPython and executed on the Pico W</td><td>Optional 2</td></tr>
-        <tr><td>Cloud integration</td><td>Node-RED pipeline (`stack/nodered/flows.json`) storing events and metrics in InfluxDB v2, visualised in Grafana</td><td>Optional 3</td></tr>
+        <tr><td>Cloud integration</td><td>Node-RED storing events and metrics in InfluxDB v2, visualised in Grafana</td><td>Optional 3</td></tr>
         <tr><td>Security</td><td>MQTT over TLS with broker authentication (stretch goal)</td><td>Stretch</td></tr>
       </tbody>
     </table>
@@ -233,12 +233,12 @@
     <h2 id="arch">2. Architecture</h2>
     <figure>
       <img src="architecture.png" alt="Three-layer system architecture of the Edge-ML Gesture Controller" />
-      <figcaption>Figure 1: System architecture across sensor/device, network, and data management layers. Blue shows edge mode; orange shows cloud mode.</figcaption>
+      <figcaption>Figure 1: Planned system architecture across sensor/device, network, and data management layers. Blue shows edge mode; orange shows cloud mode.</figcaption>
     </figure>
 
     <h3>2.1 Sensor and Device Layer</h3>
     <p>
-      The Pico W polls the ICM-42670 IMU at 50 Hz over I2C. A motion-triggered segmenter (`pico/features.py`) monitors angular velocity; when $|\omega| &gt; 60^\circ/\text{s}$, it captures a 1.5 s window (75 samples &times; 6 axes) including a 0.2 s pre-trigger buffer (10 samples) before onset. In edge mode, the Pico extracts 40 features and executes the compiled decision tree (`pico/model.py`), driving the OLED, RGB LED, and buzzer immediately.
+      The Pico W will poll the ICM-42670 IMU at 50 Hz over I2C. A motion-triggered segmenter will monitor the angular velocity; when it exceeds 60&deg;/s, it captures a 1.5 s window (75 samples &times; 6 axes) including a 0.2 s pre-trigger buffer (10 samples) before onset. In edge mode, the Pico extracts 40 features and runs the exported decision tree, driving the OLED, RGB LED, and buzzer immediately.
     </p>
     <figure>
       <img src="figures/hardware_overview.png" alt="Group 13 Handheld Controller Hardware and Pin Mapping" />
@@ -246,12 +246,12 @@
     </figure>
     <figure>
       <img src="figures/gesture_waveforms.png" alt="Motion-triggered 1.50 s 6-axis IMU waveforms across the 5 classes" />
-      <figcaption>Figure 3: Motion-triggered 1.50 s windows (75 samples @ 50 Hz, 0.20 s pre-trigger buffer before |&omega;| &gt; 60 &deg;/s onset) across the five classes.</figcaption>
+      <figcaption>Figure 3: Illustration of the planned motion-triggered 1.50 s windows (75 samples @ 50 Hz, 0.20 s pre-trigger buffer before |&omega;| &gt; 60 &deg;/s onset). The curves are synthetic examples drawn for the plan, not recorded sensor data.</figcaption>
     </figure>
 
     <h3>2.2 Network Layer</h3>
     <p>
-      Devices communicate via MQTT over 2.4 GHz Wi-Fi through a Mosquitto broker. Background reconnection (`pico/net.py`) ensures local gesture recognition never blocks if Wi-Fi or the broker drops.
+      Devices will communicate via MQTT over 2.4 GHz Wi-Fi through a Mosquitto broker. The Pico will reconnect in the background, so local gesture recognition keeps running if Wi-Fi or the broker drops.
     </p>
 
     <table>
@@ -272,10 +272,11 @@
 
     <h3>2.3 Data Management and Application Layer</h3>
     <p>
-      The Python cloud classifier (`pc/cloud_classifier.py`) imports the same `features.py` and `model.py` as the Pico so both modes produce identical classifications. Node-RED (`stack/nodered/flows.json`) writes events (`gestures` measurement) and window telemetry (`metrics` measurement) into InfluxDB v2, and Grafana (`stack/grafana/dashboards/gesture_controller.json`) displays gestures per minute, decision latency by mode, payload bytes, confidence, and cloud timeouts.
+      A Python cloud classifier will import the same feature code and model as the Pico, so both modes produce identical classifications. Node-RED will write events (<code>gestures</code> measurement) and window telemetry (<code>metrics</code> measurement) into InfluxDB v2, and Grafana will display gestures per minute, decision latency by mode, payload bytes, confidence, and cloud timeouts.
     </p>
 
     <h2 id="func">3. Functionalities</h2>
+    <p>Planned functionalities:</p>
     <ol>
       <li><strong>Sensing:</strong> 6-axis IMU sampling at 50 Hz (&plusmn;8 g, &plusmn;1000 &deg;/s).</li>
       <li><strong>Motion-triggered segmentation:</strong> Aligns 1.5 s windows on movement onset with a 0.2 s pre-trigger buffer.</li>
@@ -283,23 +284,23 @@
       <li><strong>Local multi-modal feedback:</strong> OLED text, gesture-specific RGB LED colour, and piezo buzzer beep.</li>
       <li><strong>Second-node actuation:</strong> Controls a second Pico W LED via <code>iot/pico2/command</code>.</li>
       <li><strong>Cloud &amp; hybrid modes:</strong> Raw binary window streaming (903 B) and remote classification over MQTT, switchable via button SW2 or MQTT.</li>
-      <li><strong>Time-series storage &amp; dashboard:</strong> Automated Docker Compose stack with Mosquitto, Node-RED, InfluxDB v2, and provisioned Grafana panels.</li>
-      <li><strong>Offline resilience:</strong> Non-blocking Wi-Fi/MQTT state machine; edge mode continues working during network outages.</li>
-      <li><strong>Labelled data acquisition:</strong> On-board recorder (`pico/collect.py`) and USB serial capture (`pc/capture.py`) plus a guided web pacer (`pc/web_ui.py`).</li>
+      <li><strong>Time-series storage &amp; dashboard:</strong> Mosquitto, Node-RED, InfluxDB v2 and Grafana, run with Docker Compose.</li>
+      <li><strong>Offline resilience:</strong> Non-blocking Wi-Fi/MQTT reconnection; edge mode keeps working during network outages.</li>
+      <li><strong>Labelled data acquisition:</strong> An on-board recorder and USB serial capture on the PC; optionally a small web page that guides the recording.</li>
     </ol>
 
     <h2 id="methods">4. Methods &amp; Tools</h2>
     <p>
-      Each 1.5 s window (75 samples &times; 6 axes) is summarised into 40 time-domain features: per axis, the mean, standard deviation, minimum, maximum, mean-crossing count, and normalised peak-before-dip order (which separates <code>flick_up</code> from <code>flick_down</code>), plus the mean and standard deviation of the 3D acceleration and angular velocity magnitudes.
+      Each 1.5 s window (75 samples &times; 6 axes) will be summarised into 40 time-domain features: per axis, the mean, standard deviation, minimum, maximum, mean-crossing count, and normalised peak-before-dip order (which separates <code>flick_up</code> from <code>flick_down</code>), plus the mean and standard deviation of the 3D acceleration and angular velocity magnitudes.
     </p>
     <p>
-      We train scikit-learn decision trees of maximum depth 3, 5, and 8 using Leave-One-Person-Out (LOPO) cross-validation (`pc/train.py`) and compare them against two baselines (majority class and rotation-energy thresholds). Our custom exporter (`pc/export_tree.py`) compiles the trained tree into zero-dependency MicroPython `if/else` statements.
+      We will train scikit-learn decision trees of maximum depth 3, 5, and 8 using Leave-One-Person-Out (LOPO) cross-validation and compare them against two baselines (majority class and rotation-energy thresholds). A small exporter will turn the trained tree into dependency-free MicroPython <code>if/else</code> statements.
     </p>
 
     <h2 id="eval">5. Evaluation Plan &amp; Pre-Registered Decision Rules</h2>
     <ul>
       <li><strong>Scenario 1 (Edge vs. Cloud Classification):</strong> 20 repetitions per class per member in both Edge and Cloud modes (~300 windows/mode), plus a 2-minute Wi-Fi drop test. Measured on the Pico using <code>ticks_ms</code> (2 ms polling resolution) and exact MQTT topic + payload byte counts.</li>
-      <li><strong>Scenario 2 (Tree Depth 3 vs. 5 vs. 8):</strong> LOPO macro-F1, per-class recall, confusion matrices, code size in bytes, RAM footprint, and on-device inference time (`pico/bench.py`).</li>
+      <li><strong>Scenario 2 (Tree Depth 3 vs. 5 vs. 8):</strong> LOPO macro-F1, per-class recall, confusion matrices, code size in bytes, RAM footprint, and on-device inference time.</li>
     </ul>
     <ol>
       <li><strong>Rule 1 (Traffic):</strong> Edge mode passes if mean bytes/window &le; 10% of cloud mode (~70 B vs. ~1,030 B for gestures; 0 B vs. ~960 B for idle movements).</li>
@@ -309,13 +310,9 @@
       <li><strong>Rule 5 (Generalisation):</strong> Usable for an unseen person if LOPO macro-F1 &ge; 0.80 and exceeds both baselines.</li>
     </ol>
 
-    <h2 id="results">6. Results &amp; Discussion</h2>
-    <figure>
-      <img src="figures/edge_vs_cloud_comparison.png" alt="Edge vs Cloud Traffic per Window and Pipeline Verification vs Baselines" />
-      <figcaption>Figure 4: Left: MQTT payload overhead per window (Edge vs. Hybrid vs. Cloud). Right: Leave-one-person-out pipeline verification on synthetic windows against majority-class and rotation-energy baselines.</figcaption>
-    </figure>
+    <h2 id="status">6. Status</h2>
     <div class="status-note">
-      <strong>Current Status (12 Nov 2026):</strong> All firmware, PC training/evaluation pipelines, the Docker stack (Mosquitto, Node-RED, InfluxDB, Grafana), and 25 automated PC tests are complete. Hardware data collection (Step 3) and live evaluation runs (Step 8) are scheduled for 13 Nov – 1 Dec 2026; real plots from <code>pc/plots.py</code> and <code>pc/train.py</code> will replace this note once recorded.
+      <strong>Status (27 Nov 2026):</strong> The project plan is handed in on 27 Nov 2026. Hardware work starts now: nothing has run on the board yet and no gesture data has been collected, so there are no results. The code in this repository is an untested first draft. Results will be added here after the evaluation runs, planned for 11 Dec 2026.
     </div>
 
     <h2>7. References</h2>

@@ -1,9 +1,9 @@
 # Group 13: Edge-ML Gesture Controller
 
 Team outline and workflow. Members: Syed Amin Al Mahim, Duong Vo, Yumish Niroula.
-Course: 521043S Internet of Things, University of Oulu, autumn 2026. Updated 11 Nov 2026.
+Course: 521043S Internet of Things, University of Oulu, autumn 2026. Updated 27 Nov 2026.
 
-The document we hand in on 27.11 is `plan/plan-group13.tex` (compile it on Overleaf from `plan/plan-group13-overleaf.zip`). This file is the working version for the three of us: what we build, in which order, and who does what.
+The plan we hand in on 27.11 is `plan/plan-group13.tex` (compile it on Overleaf from `plan/plan-group13-overleaf.zip`). This file is the working version for the three of us: what we build, in which order, and who does what.
 
 ## 1. What we build
 
@@ -76,7 +76,7 @@ Each step has a check, so we know when it is done. Commands are run from the `pr
 
 | # | Step | Done when |
 |---|---|---|
-| 0 | Get the code. Run `python tests/test_project.py` on your own PC. | 22 of 22 tests pass |
+| 0 | Get the code. Run `python tests/test_project.py` on your own PC. | All tests pass |
 | 1 | Board check. Flash MicroPython for the Pico W, copy `pico/hat.py`, run the two lines in `README.md`. | The I2C scan shows 16, 60, 64 and 105. Flat on the table, the z acceleration is near 1.0. The OLED shows text. |
 | 2 | Agree on the gestures: how to hold the case, how big and how fast each gesture is. Write it down in two lines each. | All three of us do them the same way |
 | 3 | Record data. Run `pico/collect.py` on the board and `python pc/capture.py --port COMx --person <name> --out data/<name>.csv` on the PC. 50 of each class per person. | Three CSV files with about 250 recordings each |
@@ -91,7 +91,7 @@ Each step has a check, so we know when it is done. Commands are run from the `pr
 
 | Person | Main area | First task |
 |---|---|---|
-| Syed Amin Al Mahim | Pico firmware, ML pipeline, report | Put the code on GitHub, fix what the board check finds |
+| Syed Amin Al Mahim | Pico firmware, ML pipeline, report | Review the draft code with the others, fix what the board check finds |
 | Duong Vo | Board check, data collection, evaluation runs | Step 1 on the real board |
 | Yumish Niroula | Broker, second Pico W, Node-RED, InfluxDB, Grafana | Mosquitto on a laptop and the exercise 3 code on the second Pico |
 
@@ -101,16 +101,16 @@ Everybody records gesture data. Everybody reads the code: at the demo each of us
 
 | By | Done |
 |---|---|
-| Fri 13.11 | Steps 0 to 2. Code on GitHub. |
-| Tue 17.11 | Steps 3 and 4. First real model running on the Pico. |
-| Fri 20.11 | Steps 5 and 6: edge mode, second Pico, cloud mode. |
-| Fri 27.11 | **Plan PDF submitted** (one member, file name contains "13"). Step 7: dashboard. |
-| Tue 1.12 | Step 8: evaluation runs and plots. |
-| Fri 4.12 | Report draft, GitHub site, demo rehearsed, backup video. |
-| Mon 7.12 | **Everything ready to submit.** Only small fixes after this. |
+| Fri 27.11 | **Plan PDF submitted** (one member, file name contains "13"). Step 0. |
+| Tue 1.12 | Steps 1 and 2: board check, gestures agreed. Broker running on a laptop. |
+| Fri 4.12 | Steps 3 and 4: everyone has recorded data, first real model on the Pico. Second Pico switches its LED. |
+| Tue 8.12 | Steps 5 to 7: edge mode, cloud mode, dashboard. |
+| Fri 11.12 | Step 8: evaluation runs and plots. |
+| Tue 15.12 | Report draft, GitHub site, demo rehearsed, backup video. |
+| Thu 17.12 | **Everything ready to submit.** Only small fixes after this. |
 | Tue 22.12 | Course deadline (hard). Demo after that. |
 
-We aim to be finished two weeks before the course deadline. Mahim has his thesis defence on 20 December, so the last two weeks cannot be used for project work.
+The work starts on 27.11, so the schedule is tight. We build the core first (edge mode, MQTT, the second Pico), then cloud mode and the evaluation. Hybrid mode, TLS and the web page are only done if we are on time. Mahim has his thesis defence on 20 December, so everything should be ready before that.
 
 ## 7. Evaluation, fixed before we collect data
 
@@ -129,20 +129,19 @@ Rules we commit to now:
 
 We also count false gestures during 10 minutes of normal activity.
 
-## 8. Status on 11 Nov
+## 8. Status on 27 Nov
 
 Done:
-- All code is written: Pico app, drivers, data collection, training, exporter, cloud classifier, logger, plots, web console.
-- 22 tests pass on a PC with fake hardware and made-up gestures.
-- The plan for 27.11 is drafted with the architecture diagram.
+- The project plan (`plan/plan-group13.tex`) with the architecture diagram, handed in on 27.11.
 
-Not done:
-- **Nothing has run on the real board yet.** Step 1 is the first real test.
-- No real gesture data. `pico/model.py` is a placeholder trained on made-up gestures. The 100% accuracy in `results/synthetic_demo/` means nothing for the real device.
-- Node-RED, InfluxDB and Grafana for this project.
-- TLS is written but untested.
+Not done yet (the project work starts now):
+- **Nothing has run on the real board.** Step 1 is the first real test.
+- No gesture data has been recorded. `pico/model.py` is a placeholder trained on made-up gestures, and the 100% accuracy in `results/synthetic_demo/` means nothing for the real device.
+- The code in this repository is a first draft, written with AI help (see `AI-USE.md`). It has only been run against fakes on a PC, never on the hardware, and the three of us have not reviewed it yet. Treat all of it as untested.
+- Broker, second Pico, Node-RED, InfluxDB and Grafana for this project.
+- TLS.
 
-## 9. What changed in the review on 11 Nov
+## 9. Changes to the draft code in the review on 11 Nov
 
 - The web console (`pc/web_ui.py`) had a simulator that invented latency and confidence values and mixed them into its evaluation table and CSV export. Now simulated rows are marked, timed honestly as PC time, and kept out of the summary and the export. Only rows from the real Pico count.
 - The model and results that were in the repository came from made-up gestures. They are now labelled and moved to `results/synthetic_demo/`.
@@ -158,8 +157,7 @@ Not done:
 1. **Where the server runs.** A laptop in the same Wi-Fi is the simple start. A virtual machine on CSC cPouta would make "cloud" real, but we need access first. Does anyone have a CSC project?
 2. **Hybrid mode.** It only makes sense with a bigger tree on the server than on the Pico. Keep it as an extra, or leave it out of the report?
 3. **Security.** TLS and a broker password as a fourth optional feature, only if the rest is finished.
-4. **Web console.** Useful for the demo. Ask the teachers before calling it a mobile app.
-5. **Was the group and idea registered by 10.11?** If not, do it today.
+4. **Web page.** Useful for the demo, but optional. Ask the teachers before calling it a mobile app.
 
 ## 11. Rules
 

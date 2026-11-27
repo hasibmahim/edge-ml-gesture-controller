@@ -2,7 +2,7 @@
 
 A Pico W with the TKJ HAT recognises gestures (shake, circle, flick up, flick down) with a decision tree running on the device. It sends MQTT commands and compares on-device ("edge") with server ("cloud") classification. The team outline and workflow are in [PROJECT_PLAN.md](PROJECT_PLAN.md). The plan we hand in is [plan/plan-group13.tex](plan/plan-group13.tex).
 
-**Status (12 Nov 2026):** all code (firmware, PC pipeline, Web UI with session coach, Docker stack for Mosquitto + Node-RED + InfluxDB + Grafana, and docs site) is written and passes 24 tests on the PC. **It has not run on a real Pico or HAT yet.** `pico/model.py` is a placeholder trained on made-up gestures, and `results/synthetic_demo/` holds its results. They say nothing about the real device. Real results go in `results/` once the group has recorded data.
+**Status (27 Nov 2026):** the project plan is handed in (`plan/plan-group13.tex`) and the project work starts now. **Nothing has run on a real Pico or HAT yet and no gesture data has been recorded.** The code here is a first draft, written with AI help (see `AI-USE.md`), only run against fakes on a PC and not yet reviewed by the group, so treat it as untested. `pico/model.py` is a placeholder trained on made-up gestures, and `results/synthetic_demo/` holds its results. They say nothing about the real device. Real results go in `results/` once the group has recorded data.
 
 ---
 
