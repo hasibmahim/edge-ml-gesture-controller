@@ -55,14 +55,14 @@ Wireless connectivity & MQTT over Wi-Fi (\texttt{umqtt.simple} on the Pico W, Mo
 Edge machine learning & Decision tree trained on our own data, exported to MicroPython and run on the Pico W & optional 2 \\
 Cloud integration & Node-RED stores events and measurements in InfluxDB, Grafana shows them & optional 3 \\
 Security & MQTT over TLS with username and password, only if time allows & stretch \\
-Mobile app & Not claimed. We have a small web page that shows the live data and switches the mode, but it is not an Android or iOS app. & -- \\
+Mobile app & Not claimed. If time allows we add a small web page that shows the live data and switches the mode, but it would not be an Android or iOS app. & -- \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Architecture}
 
-Figure~\ref{fig:arch} shows the system in three layers. The blue path is edge mode and the orange path is cloud mode. All software components and backend configs are written and PC-tested, while nothing has run on the real board yet.
+Figure~\ref{fig:arch} shows the system in three layers. The blue path is edge mode and the orange path is cloud mode. This is the planned design. Nothing has run on the board yet and no gesture data has been collected.
 
 \begin{figure}[htbp]
 \centering
@@ -100,7 +100,7 @@ Topic & Direction & Payload \\
 
 \subsection{Data management and application layer}
 
-The cloud classifier is a small Python service on the laptop. It imports the same feature code and the same exported model as the Pico, so both modes give the same answer for the same window, and the comparison is only about where the work happens. Node-RED subscribes to the event and metrics topics and writes them to InfluxDB. We plan one measurement for gestures with \texttt{device}, \texttt{mode} and \texttt{gesture} as tags and confidence as a field, and one for metrics with latency and bytes as fields. Grafana shows gestures per minute, confidence, latency and bytes per mode. For the evaluation runs a separate logger also writes the metrics to CSV files, which we turn into plots. A small web page on the PC shows the live gestures and can switch the mode. It also has a simulator for trying things without the board, but simulated rows are kept out of every result. Training is offline on a PC and not part of the running system.
+The cloud classifier is a small Python service on the laptop. It imports the same feature code and the same exported model as the Pico, so both modes give the same answer for the same window, and the comparison is only about where the work happens. Node-RED subscribes to the event and metrics topics and writes them to InfluxDB. We plan one measurement for gestures with \texttt{device}, \texttt{mode} and \texttt{gesture} as tags and confidence as a field, and one for metrics with latency and bytes as fields. Grafana shows gestures per minute, confidence, latency and bytes per mode. For the evaluation runs a separate logger also writes the metrics to CSV files, which we turn into plots. If time allows, a small web page on the PC will show the live gestures and switch the mode; anything simulated on it would be kept out of every result. Training is offline on a PC and not part of the running system.
 
 We start with the broker and the services on a laptop in the same Wi-Fi. That is the best case for cloud mode, because the server is one hop away. If we get a virtual machine on CSC cPouta through the university, we move the server side there and repeat the comparison over the internet, with TLS and a password on the broker. We have not asked for that access yet, so the plan does not depend on it.
 
@@ -111,7 +111,7 @@ We start with the broker and the services on a laptop in the same Wi-Fi. That is
 \item Segmentation: start a window when a movement begins, so a gesture is not cut in half.
 \item On-device classification of five classes: shake, circle, flick up, flick down and idle. Idle means ordinary movements that are not gestures, so the controller learns what to ignore.
 \item Local feedback: the OLED shows the gesture, confidence and mode, the LED shows one colour per gesture, and the buzzer beeps.
-\item Remote control: flick up and flick down switch the LED of a second Pico W (our exercise 3 device) on and off over MQTT.
+\item Remote control: flick up and flick down switch the LED of a second Pico W on and off over MQTT, using the MQTT device from the course exercises.
 \item Cloud mode: the raw window goes to the server, which classifies it and replies. The mode can be switched with SW2 or over MQTT.
 \item Hybrid mode (stretch): the Pico classifies first and asks the server only when the tree is unsure. This only makes sense if the server runs a bigger tree than the Pico, so we treat it as an extra after the main comparison works.
 \item Storage and dashboard: events and measurements go to InfluxDB and Grafana.
@@ -123,11 +123,11 @@ We start with the broker and the services on a laptop in the same Wi-Fi. That is
 
 \subsection{Design choices}
 
-Table~\ref{tab:choices} lists the main choices and why we made them. Two of them changed during the early work, and we think they are worth explaining.
+Table~\ref{tab:choices} lists the main choices and why we made them. Two of them need a short explanation.
 
-At first we wanted a plain sliding window: classify the last 1.5 s every half second. When we tested the code on the PC with synthetic gestures, it kept classifying the first half of a shake as ``circle''. The windows in live use did not line up with the windows we trained on. So, we changed to a motion trigger, and both the data collection program and the live app use the same segmenter code. After that change the tests passed.
+The simplest way to cut the data is a plain sliding window: classify the last 1.5 s every half second. The problem is that a live window can start in the middle of a gesture, for example in the second half of a shake, while the training windows each hold one whole gesture. The model would then see windows in use that look different from the ones it learned from. So, we plan a motion trigger instead: a window starts when the rotation speed goes above a threshold, and the data collection program and the live app use the same segmenter code, so training and live windows are cut the same way.
 
-The second choice was the language. The TKJHAT SDK is in C with FreeRTOS, and we know it from Computer Systems. But the IoT exercises use MicroPython, the MQTT client is already tested there, and networking in C would be new for us and not supported by the course. A decision tree is only a few comparisons, so the slower language should not matter much for inference. We will measure that on the Pico instead of assuming it.
+The second choice is the language. The TKJHAT SDK is in C with FreeRTOS, and we know it from Computer Systems. But the IoT exercises use MicroPython and its MQTT client, and networking in C would be new for us and not supported by the course. A decision tree is only a few comparisons, so the slower language should not matter much for inference. We will measure that on the Pico instead of assuming it.
 
 \begin{table}[htbp]
 \centering
@@ -137,11 +137,11 @@ The second choice was the language. The TKJHAT SDK is in C with FreeRTOS, and we
 \toprule
 Choice & Alternatives & Why \\
 \midrule
-MicroPython & C with the TKJHAT SDK & Same as the exercises; MQTT client already tested. We port the IMU register setup from the SDK and cite it. \\
+MicroPython & C with the TKJHAT SDK & Same as the exercises, with the same MQTT client. We port the IMU register setup from the SDK and cite it. \\
 50 Hz, $\pm$8 g, $\pm$1000\dps & 100 Hz, SDK ranges & Hand gestures are slow; 50 Hz halves the data. Wider ranges stop clipping. \\
 Motion-triggered window & Sliding window & Training and live windows line up (see above). \\
 Decision tree & k-NN, small neural network & Tiny as code, fast, no library on the Pico, and we can explain every decision at the demo. \\
-Own tree exporter & m2cgen, emlearn & About 40 lines; we understand it fully. A test checks it gives the same answers as scikit-learn. \\
+Own tree exporter & m2cgen, emlearn & Short enough to understand fully. A test will check that it gives the same answers as scikit-learn. \\
 Binary raw window & JSON & 903 bytes instead of several kB, so the cloud mode is not made worse than it needs to be. \\
 MQTT & HTTP & Push in both directions, small headers, and the second device can subscribe directly. \\
 QoS 0 for events, QoS 1 for status & QoS 1 everywhere & \texttt{umqtt.simple} has no retry queue; losses are measured as timeouts instead. \\
@@ -151,13 +151,13 @@ QoS 0 for events, QoS 1 for status & QoS 1 everywhere & \texttt{umqtt.simple} ha
 
 \subsection{Building the model}
 
-Each member records about 50 repetitions of each gesture, holding the board the same agreed way. The 40 features are, per axis, the mean, standard deviation, minimum, maximum, the number of mean crossings and whether the peak came before or after the dip (this separates flick up from flick down), plus the mean and standard deviation of the acceleration and rotation magnitudes. The same \texttt{features.py} file runs on the Pico and on the PC, so the features cannot drift apart. We train scikit-learn decision trees of depth 3, 5 and 8 and test them leave-one-person-out: the tree is trained on everybody except one person and tested on that person. This tells us whether the controller works for someone it has never seen, which is the honest test for a device that other people would use.
+Each member records about 50 repetitions of each gesture, holding the board the same agreed way. The 40 features are, per axis, the mean, standard deviation, minimum, maximum, the number of mean crossings and whether the peak came before or after the dip (this separates flick up from flick down), plus the mean and standard deviation of the acceleration and rotation magnitudes. The same \texttt{features.py} file will run on the Pico and on the PC, so the features cannot drift apart. We train scikit-learn decision trees of depth 3, 5 and 8 and test them leave-one-person-out: the tree is trained on everybody except one person and tested on that person. This tells us whether the controller works for someone it has never seen, which is the honest test for a device that other people would use.
 
 \subsection{Testing and tools}
 
-The code is already written and passes 22 tests on a PC with fake hardware, synthetic gestures and a real local MQTT broker. The synthetic gestures are easy to tell apart, so those tests prove that the parts work together, not that the recognition is good. Nothing has run on the HAT yet. The first hardware step is to check that the IMU and OLED answer on the Pico W.
+We test in two steps. First, each part is tested on a PC with fake hardware, synthetic gestures and a local MQTT broker, so we can build the software while the board check is going on. Synthetic gestures are easy to tell apart, so these tests only show that the parts work together, not that the recognition is good. Second, everything is tested on the real board. The first hardware step is to check that the IMU and OLED answer on the Pico W.
 
-Tools: MicroPython with \texttt{umqtt.simple} and the \texttt{ssd1306} driver; Python with NumPy, scikit-learn, matplotlib, paho-mqtt and pyserial; Mosquitto, Node-RED, InfluxDB and Grafana; GitHub for the code. The HAT pins and the IMU register setup come from the TKJHAT SDK~\cite{tkjhat}, which we cite; the MicroPython driver is our own port. We use Claude Code (Anthropic) as an AI assistant for code and text, and we declare it as the course asks. Every member must be able to explain all of the code.
+Tools: MicroPython with \texttt{umqtt.simple} and the \texttt{ssd1306} driver; Python with NumPy, scikit-learn, matplotlib, paho-mqtt and pyserial; Mosquitto, Node-RED, InfluxDB and Grafana; GitHub for the code. The HAT pins and the IMU register setup come from the TKJHAT SDK~\cite{tkjhat}, which we cite; the MicroPython driver will be our own port. We use Claude Code (Anthropic) as an AI assistant for code and text, and we declare it as the course asks. Every member must be able to explain all of the code.
 
 \section{Evaluation}
 
@@ -184,7 +184,7 @@ A number alone does not tell us whether the tree is doing real work. So, we comp
 
 \subsection{Statistics and decision rules}
 
-For latency we report the median and the 95th percentile, with 95\% bootstrap confidence intervals (resampling windows, 2,000 resamples, fixed seed). With only three or four people the leave-one-person-out mean hides a lot, so we also report the result for each person. The rules below are fixed now:
+For latency we report the median and the 95th percentile, with 95\% bootstrap confidence intervals (resampling windows, 2,000 resamples, fixed seed). With only three people the leave-one-person-out mean hides a lot, so we also report the result for each person. The rules below are fixed now:
 
 \begin{enumerate}
 \item Traffic: edge mode uses less traffic if its bytes per window are at most one tenth of cloud mode. From the payload sizes we expect about 70 bytes against about 1,030 bytes for a recognised gesture. For an idle movement edge mode sends nothing and cloud mode still sends about 960 bytes.
@@ -200,7 +200,7 @@ Bytes per minute by mode (bar chart), latency by mode (box plot), confusion matr
 
 \subsection{Limits we already know}
 
-The broker runs on the local network, so cloud mode is a best case; a real cloud server would add more delay. If we have time we repeat Scenario 1 with a hosted broker over TLS, which would also cover the security requirement. Three or four people is a small group, and we all learn the gestures from each other, so real users would probably do them less consistently.
+The broker runs on the local network, so cloud mode is a best case; a real cloud server would add more delay. If we have time we repeat Scenario 1 with a hosted broker over TLS, which would also cover the security requirement. Three people is a small group, and we all learn the gestures from each other, so real users would probably do them less consistently.
 
 \section{Work plan}
 
@@ -211,13 +211,13 @@ The broker runs on the local network, so cloud mode is a best case; a real cloud
 \toprule
 By & Done \\
 \midrule
-Fri 13.11 & Board check: I2C scan, IMU values and OLED text in MicroPython. Code on GitHub. \\
-Tue 17.11 & Every member has recorded data. First real tree trained and running on the Pico. \\
-Fri 20.11 & Broker, second Pico W and cloud mode working. \\
-Fri 27.11 & Plan submitted. Node-RED, InfluxDB and Grafana working. \\
-Tue 1.12 & Evaluation runs done, plots made. \\
-Fri 4.12 & Report draft and GitHub site ready, demo rehearsed, backup video recorded. \\
-Mon 7.12 & Everything ready to submit. Only small fixes after this. \\
+Fri 27.11 & Plan submitted. Hardware work starts. \\
+Tue 1.12 & Board check: I2C scan, IMU values and OLED text in MicroPython. Broker running on the laptop. \\
+Fri 4.12 & Every member has recorded gesture data. First tree trained and running on the Pico. Second Pico W switches its LED over MQTT. \\
+Tue 8.12 & Cloud mode working. Node-RED, InfluxDB and Grafana working. \\
+Fri 11.12 & Evaluation runs done, plots made. \\
+Tue 15.12 & Report draft and GitHub site ready, demo rehearsed, backup video recorded. \\
+Thu 17.12 & Everything ready to submit. Only small fixes after this. \\
 Tue 22.12 & Course deadline for the report and the GitHub site. \\
 \bottomrule
 \end{tabularx}
@@ -234,9 +234,10 @@ Tue 22.12 & Course deadline for the report and the GitHub site. \\
 \toprule
 Risk & What we do \\
 \midrule
-IMU or OLED does not answer in MicroPython & Check with an I2C scan in the first week and compare the register setup with the TKJHAT SDK. Fallback: an MPU6050 board on free pins. \\
+Tight schedule: the hardware work starts on 27.11 and the hard deadline is 22.12 & Build the core first: edge mode, MQTT and the second Pico W. Cloud mode and the evaluation come next. The dashboard is kept simple; hybrid mode, TLS and the web page are only done if we are on time. We check progress against the timeline twice a week. \\
+IMU or OLED does not answer in MicroPython & Check with an I2C scan as the very first step (by 1.12) and compare the register setup with the TKJHAT SDK. Fallback: an MPU6050 board on free pins. \\
 Low accuracy for new people & More data, fewer or more different gestures. A measured and explained weak result is still a result. \\
-Feature extraction too slow & \texttt{bench.py} measures it; the sampling loop resynchronises if one window takes longer. \\
+Feature extraction too slow & A small benchmark on the Pico measures it early; the sampling loop resynchronises if one window takes longer, and we can drop features if needed. \\
 Live demo fails on the network & Edge mode works without Wi-Fi, and we record a backup video. \\
 \bottomrule
 \end{tabularx}
