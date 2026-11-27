@@ -1,7 +1,7 @@
 """Draws the architecture diagram for the group 13 plan (architecture.png and architecture.pdf).
 
 Run: python make_architecture.py   (needs matplotlib)
-Solid boxes: code written and tested on the PC. Dashed boxes: still to build.
+Shows the planned design; blue = edge path, orange dashed = cloud path.
 """
 from pathlib import Path
 
@@ -70,7 +70,7 @@ box(40.5, 27, 18, 22, "MQTT broker",
     "Mosquitto, Wi-Fi 2.4 GHz\n\ngesture/<dev>/event\ngesture/<dev>/raw\ngesture/<dev>/label\n"
     "gesture/<dev>/metrics\ngesture/<dev>/mode\ngesture/<dev>/status\n(retained + last will)\n\n"
     "stretch: TLS (8883)\n+ username / password")
-box(40.5, 3, 18, 11, "Pico W 2 (actuator)", "exercise 3 device\nLED on / off\niot/pico2/command")
+box(40.5, 3, 18, 11, "Pico W 2 (actuator)", "MQTT device (exercises)\nLED on / off\niot/pico2/command")
 
 # Pico 1 <-> broker
 arrow((34.5, 38.5), (40.5, 44), CLOUD, "raw window\n903 B (cloud)", dashed=True, ly=1.8)
@@ -84,8 +84,8 @@ box(64, 45, 33, 10, "Cloud classifier (Python, PC)",
 box(64, 30, 10, 9, "Node-RED", "flow:\nparse, tag")
 box(75.5, 30, 10, 9, "InfluxDB", "events,\nmetrics")
 box(87, 30, 10, 9, "Grafana", "gestures/min,\nlatency, bytes")
-box(64, 16, 33, 9, "Evaluation logger, plots, web console",
-    "eval_logger.py, plots.py: bytes, latency, timeouts\nweb_ui.py: live view and mode switch")
+box(64, 16, 33, 9, "Evaluation logger and plots",
+    "eval_logger.py, plots.py: bytes, latency, timeouts\noptional: web page with live view and mode switch")
 box(64, 4, 33, 8.5, "Training (PC, offline)",
     "capture.py → train.py (depth 3/5/8, leave-one-person-out)\n→ export_tree.py → model.py copied to Pico")
 
@@ -102,11 +102,6 @@ ax.plot([lx, lx + 4], [ly, ly], color=EDGE, lw=1.4)
 ax.text(lx + 5, ly, "edge path", fontsize=7, va="center")
 ax.plot([lx + 14, lx + 18], [ly, ly], color=CLOUD, lw=1.4, linestyle=(0, (4, 2)))
 ax.text(lx + 19, ly, "cloud path", fontsize=7, va="center")
-ax.add_patch(Rectangle((1, ly - 1.1), 3.5, 2.2, facecolor="white", edgecolor=INK, lw=1.0))
-ax.text(5.3, ly, "written and PC-tested", fontsize=7, va="center")
-ax.add_patch(Rectangle((22, ly - 1.1), 3.5, 2.2, facecolor="white", edgecolor=INK, lw=1.0,
-                       linestyle=(0, (4, 2))))
-ax.text(26.3, ly, "to build (weeks 4-6)", fontsize=7, va="center")
 ax.set_ylim(-4, 62)
 
 fig.tight_layout(pad=0.3)
