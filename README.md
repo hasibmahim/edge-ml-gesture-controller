@@ -32,7 +32,7 @@ sequenceDiagram
     alt Edge Mode (On-Device Tree)
         P1->>P1: Extract 40 features + predict(x) (~1–5 ms)
         P1->>B: gesture/<dev>/event (~70 B JSON, only if gesture != idle)
-        P1->>B: iot/pico2/command ("on" / "off" on flick_up / flick_down)
+        P1->>B: iot/pico2/command ("on" / "off" on flick_up / flick_down, "red" on shake / circle)
         B->>P2: Toggle LED
     else Cloud Mode (Raw Window Offload)
         P1->>B: gesture/<dev>/raw (903 B binary int16)
@@ -47,6 +47,35 @@ sequenceDiagram
 ```
 
 ![Edge vs Cloud Traffic and Baselines](docs/figures/edge_vs_cloud_comparison.png)
+
+### 5. MQTT topics
+
+A topic is the name of the channel a message is published on. Devices never talk to each other directly: each one publishes to the broker (Mosquitto, started from `stack/`), and the broker passes every message on to the devices that subscribed to that topic. In a subscription `+` matches one level (`gesture/+/event` = events from any board) and `#` matches everything below.
+
+`<dev>` is `DEVICE_NAME` in the gesture board's `config.py` (`gesture1` by default).
+
+| Topic | From → to | Message |
+|---|---|---|
+| `gesture/<dev>/event` | gesture board → lamp, Node-RED | `{"g": "shake", "conf": 0.93, "mode": "edge"}`, one per recognised gesture (never idle) |
+| `gesture/<dev>/raw` | gesture board → `pc/cloud_classifier.py` | raw sensor window, cloud mode only |
+| `gesture/<dev>/label` | `pc/cloud_classifier.py` → gesture board | `"seq,label,conf"` |
+| `gesture/<dev>/metrics` | gesture board → Node-RED, `pc/eval_logger.py` | `{"seq", "mode", "g", "conf", "lat_ms", "bytes"}` per classified window |
+| `gesture/<dev>/mode` | anyone → gesture board | `edge`, `cloud` or `hybrid` |
+| `gesture/<dev>/status` | gesture board | `online` / `offline` (retained, Last Will) |
+| `iot/pico2/command` | gesture board → lamp | `on`, `off`, `red` (see the table below) |
+| `iot/pico2/telemetry` | lamp | `{"led": 1, "red": 0, "temperature_c": ...}` every 10 s |
+| `iot/pico2/status` | lamp | `online` / `offline` (retained, Last Will) |
+
+What the lamp (second Pico with a TKJ HAT) does for each gesture:
+
+| Gesture | Command (`ACTIONS` in `pico/config.example.py`) | Lamp |
+|---|---|---|
+| flick_up | `on` | Pico LED on, RGB flashes orange |
+| flick_down | `off` | Pico LED off, RGB flashes purple |
+| shake | `red` | red LED (GPIO 14, next to R8) flips, RGB flashes red |
+| circle | `red` | red LED flips, RGB flashes green |
+
+Test the lamp without the gesture board: `python pc/fake_gesture.py shake` sends exactly what the board sends after a shake. Watch all traffic: `docker exec stack-mosquitto-1 mosquitto_sub -t "#" -v`.
 
 ---
 
@@ -67,6 +96,7 @@ sequenceDiagram
 | `pc/cloud_classifier.py` | PC | Cloud mode: classifies raw windows with the same model and replies |
 | `pc/eval_logger.py` | PC | Logs the Pico's metrics to CSV during evaluation runs |
 | `pc/plots.py` | PC | Summary table with bootstrap confidence intervals, and plots for the report |
+| `pc/fake_gesture.py` | PC | Pretends to be the gesture board: sends one gesture's event and lamp command, to test the lamp and dashboard |
 | `pc/web_ui.py` | PC | Web console: live gestures and metrics from MQTT, mode switch, lamp on/off, interactive session coach & pacer. Its simulator is for demos only: simulated rows never enter the hardware summary or the CSV export. |
 | `stack/` | Docker | Mosquitto broker, Node-RED flow (`nodered/flows.json`), InfluxDB v2 and provisioned Grafana dashboard (`grafana/dashboards/gesture_controller.json`) |
 | `docs/index.html` | Docs | GitHub Pages project website and print-to-PDF report template |
@@ -108,7 +138,7 @@ imu = hat.ICM42670(i); print(imu.read())          # flat on the table: az near 1
    ```
    This writes `pico/model.py`, plus `results/depth_results.csv`, `results/per_person.csv`, `results/baselines.csv`, `results/confusion_depth*.png` and `results/model_d*.py`.
 3. **Run the app.** Copy `model.py` to the Pico. `main.py` starts on boot.
-4. **Second device:** a second Pico running the code in `pico2/` (see its README) turns its LED on and off with flick up and flick down (see `ACTIONS` in the config).
+4. **Second device:** a second Pico running the code in `pico2/` (see its README) turns its LED on and off with flick up and flick down, and shake or circle flips the red LED on its HAT (see `ACTIONS` in the config).
 5. **Evaluate:**
    ```bash
    python pc/cloud_classifier.py --broker <ip>
