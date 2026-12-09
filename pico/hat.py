@@ -79,7 +79,16 @@ class ICM42670:
         time.sleep_us(200)
 
     def read(self):
-        self.i2c.readfrom_mem_into(self.addr, self.REG_DATA, self._buf)
+        # A loose HAT can drop an I2C transfer for a moment; retry a few times
+        # before letting the caller decide what to do.
+        for attempt in range(3):
+            try:
+                self.i2c.readfrom_mem_into(self.addr, self.REG_DATA, self._buf)
+                break
+            except OSError:
+                if attempt == 2:
+                    raise
+                time.sleep_ms(2)
         _, ax, ay, az, gx, gy, gz = struct.unpack(">7h", self._buf)
         a, g = self.a_res, self.g_res
         return (ax / a, ay / a, az / a, gx / g, gy / g, gz / g)
@@ -128,21 +137,42 @@ class Button:
 
 
 class Display:
-    """SSD1306 128x64. Works without the display driver (prints instead)."""
+    """SSD1306 128x64. Falls back to printing if the display is missing or fails."""
 
     def __init__(self, i2c):
+        self._i2c = i2c
+        self._oled = None
+        self._last_error = None
+        self._open()
+
+    def _open(self):
         try:
             import ssd1306  # install once on the Pico: import mip; mip.install("ssd1306")
-            self._oled = ssd1306.SSD1306_I2C(128, 64, i2c, addr=OLED_ADDR)
         except Exception as e:
+            self._last_error = e
             print("No OLED:", e)
-            self._oled = None
+            return False
+        for _ in range(3):
+            try:
+                self._oled = ssd1306.SSD1306_I2C(128, 64, self._i2c, addr=OLED_ADDR)
+                return True
+            except OSError as e:
+                self._last_error = e
+                self._oled = None
+                time.sleep_ms(100)
+        print("No OLED:", self._last_error)
+        return False
 
     def show(self, *lines):
-        if self._oled is None:
-            print(" | ".join(lines))
-            return
-        self._oled.fill(0)
-        for i, line in enumerate(lines[:6]):
-            self._oled.text(line[:16], 0, i * 10)
-        self._oled.show()
+        if self._oled is not None:
+            try:
+                self._oled.fill(0)
+                for i, line in enumerate(lines[:6]):
+                    self._oled.text(line[:16], 0, i * 10)
+                self._oled.show()
+                return
+            except OSError as e:
+                # A loose HAT or a bus glitch must not stop data collection.
+                print("OLED error:", e)
+                self._oled = None
+        print(" | ".join(lines))

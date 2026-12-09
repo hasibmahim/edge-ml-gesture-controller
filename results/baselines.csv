@@ -1,0 +1,3 @@
+model,accuracy,macro_f1
+majority class,0.2455,0.0788
+rotation-energy thresholds,0.5545,0.4498

@@ -67,7 +67,16 @@ class GestureApp:
     # --- called once per IMU sample ---
     def step(self):
         now = self.clock.ticks_ms()
-        window = self.segmenter.push(self.imu.read())
+        try:
+            sample = self.imu.read()
+        except OSError:
+            # A loose HAT can drop an I2C transfer; skip the sample and keep
+            # the loop (and MQTT) alive instead of crashing.
+            if self.net:
+                self.net.poll(now)
+            self._expire(now)
+            return
+        window = self.segmenter.push(sample)
         if self.net:
             self.net.poll(now)
         self._expire(now)
@@ -163,13 +172,17 @@ class HatUI:
         self.display, self.rgb, self.buzzer = display, rgb, buzzer
 
     def status(self, mode, online):
-        self.display.show("GESTURES", "mode: " + mode, "mqtt: " + ("online" if online else "OFFLINE"),
-                          "", "SW2: switch mode")
+        if self.display is not None:
+            self.display.show("GESTURES", "mode: " + mode,
+                              "mqtt: " + ("online" if online else "OFFLINE"),
+                              "", "SW2: switch mode")
 
     def gesture(self, name, conf, mode, lat_ms):
         self.rgb.set(*self.COLOURS.get(name, (255, 255, 255)))
         self.buzzer.beep()
-        self.display.show(name.upper(), "conf %d%%" % int(conf * 100), "%s %d ms" % (mode, lat_ms))
+        if self.display is not None:
+            self.display.show(name.upper(), "conf %d%%" % int(conf * 100),
+                              "%s %d ms" % (mode, lat_ms))
 
 
 def run():
@@ -182,7 +195,9 @@ def run():
 
     i2c = hat.make_i2c()
     imu = hat.ICM42670(i2c, odr_hz=features.SAMPLE_RATE_HZ)
-    ui = HatUI(hat.Display(i2c), hat.RGBLed(), hat.Buzzer())
+    # Do not touch the OLED until Wi-Fi is up: initialising the display on this
+    # HAT before the Wi-Fi association was enough to stop the CYW43 connecting.
+    ui = HatUI(None, hat.RGBLed(), hat.Buzzer())
     sw2 = hat.Button(hat.SW2_PIN)
 
     app = None
@@ -192,12 +207,16 @@ def run():
                      hybrid_conf=getattr(config, "HYBRID_CONF", 0.85), actions=config.ACTIONS)
     net.subscriptions = (app.t_label, app.t_mode)
     ui.status(app.mode, False)
+    print("GESTURE MQTT READY")
 
     period = 1000 // features.SAMPLE_RATE_HZ
     next_t = time.ticks_ms()
     was_online = False
     while True:
         app.step()
+        if ui.display is None and net.wlan.isconnected():
+            ui.display = hat.Display(i2c)
+            ui.status(app.mode, net.online)
         if sw2.pressed():
             app.set_mode("cloud" if app.mode == "edge" else "edge")
         if net.online != was_online:
