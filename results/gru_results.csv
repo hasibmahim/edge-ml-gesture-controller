@@ -1,0 +1,2 @@
+model,params,cv_accuracy,cv_macro_f1,hidden,dropout,epochs,device,recordings
+bidirectional GRU,8005,0.9,0.819,32,0.2,100,cuda,110

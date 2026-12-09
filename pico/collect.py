@@ -29,8 +29,22 @@ def record(imu, on_start=None, timeout_ms=3000):
     t = time.ticks_us()
     start = time.ticks_ms()
     started = False
+    errors = 0
     while True:
-        w = seg.push(imu.read())
+        try:
+            sample = imu.read()
+        except OSError as e:
+            # A loose HAT can drop I2C transfers while the board is shaken.
+            # Give up on this recording rather than crashing the collector.
+            errors += 1
+            if errors >= 10:
+                print("IMU error:", e)
+                return None
+            t = time.ticks_us()
+            time.sleep_ms(5)
+            continue
+        errors = 0
+        w = seg.push(sample)
         if w is not None:
             return w
         if seg.capturing() and not started:
