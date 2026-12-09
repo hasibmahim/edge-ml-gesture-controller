@@ -65,7 +65,7 @@ If a step fails, send the exact error text. The driver was written from the SDK'
 Three layers, as the course template asks:
 
 1. **Sensor and device layer.** The Pico reads the motion sensor at 50 Hz. When a movement starts (rotation above 60 °/s) it cuts a 1.5 s window, computes 40 features and runs a decision tree. Then it drives the OLED, LED and buzzer.
-2. **Network layer.** MQTT over Wi-Fi, Mosquitto broker. Topics are under `gesture/<device>/`: `event`, `raw`, `label`, `metrics`, `mode`, `status`. Flick up and flick down also send `on` and `off` to `iot/pico2/command`.
+2. **Network layer.** MQTT over Wi-Fi, Mosquitto broker. Topics are under `gesture/<device>/`: `event`, `raw`, `label`, `metrics`, `mode`, `status`. Flick up and flick down also send `on` and `off` to `iot/pico2/command`; shake and circle send `red`, which flips the red LED on the lamp's HAT.
 3. **Data management layer.** A Python service classifies raw windows in cloud mode. Node-RED writes events and measurements to InfluxDB, and Grafana shows them. A logger saves the measurements to CSV for the report plots.
 
 Course requirements covered: the three required ones (sensing, processing on the Pico, output control) plus wireless, edge ML and cloud integration. Security (TLS and a password on the broker) is a stretch goal.
@@ -129,7 +129,16 @@ Rules we commit to now:
 
 We also count false gestures during 10 minutes of normal activity.
 
-## 8. Status on 27 Nov
+## 8. Status on 9 Dec
+
+Done and tested on the hardware:
+- Mosquitto broker runs in Docker on Mahim's laptop (`stack/`), with the laptop and Picos on a phone hotspot (2.4 GHz; the Pico W cannot join eduroam).
+- The lamp: a Pico W with a TKJ HAT runs `pico2/`. Over MQTT, flick up/down switch its Pico LED, shake/circle flip the HAT's red LED, and the RGB LED flashes each gesture's colour. Checked with `pc/fake_gesture.py`. MQTT topics are listed in `README.md`.
+- On a HAT board, `collect.py` ran: the motion sensor works and recordings for idle and shake were made. The OLED did not show up in that board's I2C scan.
+
+Next: Yumish sets up the gesture board; then everyone records gesture data (step 3) and we train the real model (step 4).
+
+## Status on 27 Nov
 
 Done:
 - The project plan (`plan/plan-group13.tex`) with the architecture diagram, handed in on 27.11.

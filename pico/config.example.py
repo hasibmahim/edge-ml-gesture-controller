@@ -21,9 +21,12 @@ HYBRID_CONF = 0.85
 # The movement threshold that starts a window is features.ONSET_DPS. It is shared
 # with collect.py on purpose: change it there and re-record, never in one place only.
 
-# Gesture -> (topic, payload) sent to another device. These drive the LED of a
-# second Pico running the code in pico2/.
+# Gesture -> (topic, payload) sent to another device. These drive the lamp, a
+# second Pico running the code in pico2/: flicks switch its Pico LED on and off,
+# shake and circle each flip the red LED on its HAT.
 ACTIONS = {
     "flick_up": ("iot/pico2/command", "on"),
     "flick_down": ("iot/pico2/command", "off"),
+    "shake": ("iot/pico2/command", "red"),
+    "circle": ("iot/pico2/command", "red"),
 }

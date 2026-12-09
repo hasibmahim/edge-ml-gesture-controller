@@ -312,12 +312,18 @@ class ManualClock:
         return a - b
 
 
+def example_actions():
+    """ACTIONS from pico/config.example.py, so the tests check the mapping we ship."""
+    import runpy
+    return runpy.run_path(os.path.join(ROOT, "pico", "config.example.py"))["ACTIONS"]
+
+
 def make_app(samples, clock=None):
     model = STATE["model"]
     net, ui = FakeNet(), FakeUI()
     app = app_mod.GestureApp(FakeIMU(samples), ui, net, model.predict, model.CLASSES,
                              clock or ManualClock(), device="g1",
-                             actions={"flick_up": ("iot/pico2/command", "on")})
+                             actions=example_actions())
     return app, net, ui
 
 
@@ -333,8 +339,8 @@ def edge_mode_recognises_gestures():
         events = [m for t, m in net.sent if t == "gesture/g1/event"]
         assert events and '"%s"' % label in events[0]
         assert not any(t == "gesture/g1/raw" for t, _ in net.sent)
-        if label == "flick_up":
-            assert ("iot/pico2/command", "on") in net.sent
+        lamp = {"flick_up": "on", "shake": "red", "circle": "red"}[label]
+        assert ("iot/pico2/command", lamp) in net.sent, (label, net.sent)
 
 
 @test
