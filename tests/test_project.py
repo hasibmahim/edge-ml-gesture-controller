@@ -698,7 +698,7 @@ def stack_nodered_and_grafana_configs_are_valid():
 
 
 @test
-def web_console_snapshot_and_docs_site():
+def web_console_snapshot_and_readme_images():
     import web_ui
     hub = web_ui.HubState(device="g1", broker_host="127.0.0.1", broker_port=1)
     assert all("offload_pct" in v for v in hub.summary_stats().values())
@@ -708,12 +708,13 @@ def web_console_snapshot_and_docs_site():
     assert snap["sim_summary"]["edge"]["windows"] == 20
     assert snap["sim_summary"]["cloud"]["windows"] == 20
     assert len(snap["depth_results"]) >= 3
-    docs_html = os.path.join(ROOT, "docs", "index.html")
-    assert os.path.exists(docs_html)
-    with open(docs_html, encoding="utf-8") as f:
-        html = f.read()
-    for section in ("Introduction", "Architecture", "Functionalities", "Methods", "Evaluation", "Results"):
-        assert section in html, section
+    # every picture the README shows must be in the repository
+    import re
+    with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+        images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", f.read())
+    assert images
+    for path in images:
+        assert os.path.exists(os.path.join(ROOT, path)), path
 
 
 if __name__ == "__main__":
