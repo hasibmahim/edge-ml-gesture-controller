@@ -1,0 +1,56 @@
+{
+ "edge": {
+  "windows": 101,
+  "answered": 101,
+  "lost": 0,
+  "accuracy": 0.8316831683168316,
+  "macro_f1": 0.8294247734621372,
+  "gesture_recall": 0.8395061728395061,
+  "lat_median": 38.0,
+  "lat_ci": [
+   38.0,
+   38.0
+  ],
+  "lat_p95": 39.0,
+  "lat_max": 51.0,
+  "bytes_mean": 52.68316831683168
+ },
+ "cloud": {
+  "windows": 104,
+  "answered": 104,
+  "lost": 0,
+  "accuracy": 0.9519230769230769,
+  "macro_f1": 0.9518730862633301,
+  "gesture_recall": 0.963855421686747,
+  "lat_median": 383.5,
+  "lat_ci": [
+   351.0,
+   411.0
+  ],
+  "lat_p95": 750.0999999999999,
+  "lat_max": 1491.0,
+  "bytes_mean": 1015
+ },
+ "everyday": {
+  "minutes": 10.00636666615804,
+  "windows": 161,
+  "false_gestures": 7,
+  "false_per_min": 0.6995546169294694
+ },
+ "diff_ci": [
+  313.0,
+  369.5
+ ],
+ "bytes_ratio": 0.051904599326927765,
+ "raw_windows": 104,
+ "offline": {
+  "edge_feedback_of_10": "10",
+  "cloud_feedback_of_10": "0",
+  "reconnect_s": {
+   "iot/pico2/status": 2.0,
+   "gesture/gesture1/status": 4.0
+  },
+  "reconnect_note": "session.py missed the reconnect (the boards were back before Enter). Times from logs: hotspot off 20:12:21 (laptop WLAN log), both boards closed their MQTT link 20:12:30 (broker log, 9 s), laptop back on hotspot 20:14:07, lamp online 20:14:09, gesture board 20:14:11. Seconds are after the hotspot network was back. User saw about 10-15 s from switching it on.",
+  "loss_detected_s": 9.0
+ }
+}

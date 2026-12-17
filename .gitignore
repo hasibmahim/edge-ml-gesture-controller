@@ -13,3 +13,12 @@ venv/
 .idea/
 Thumbs.db
 .DS_Store
+
+# board snapshots (contain config.py)
+board_backup/
+
+# TLS keys and broker passwords: generated locally, never committed
+stack/certs/
+stack/passwd
+results/live/*_notes.json.bak
+report/preview/

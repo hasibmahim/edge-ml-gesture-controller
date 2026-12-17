@@ -1,0 +1,15 @@
+{
+  "session": "20261215_210234_m1",
+  "person": "m1",
+  "reps": 20,
+  "blocks": [
+    {
+      "block": "cloud_shake",
+      "true": "shake",
+      "mode": "cloud",
+      "start": 1797361923.977,
+      "end": 1797361963.51,
+      "windows": 21
+    }
+  ]
+}

@@ -27,6 +27,7 @@ import struct
 import features
 
 CLOUD_TIMEOUT_MS = 2000
+READY_MS = 2500  # after this long without movement the OLED goes back to READY
 HEADER = "<HB"  # seq (uint16), samples per axis (uint8); then int16 values, little endian
 
 
@@ -59,6 +60,7 @@ class GestureApp:
         self.segmenter = features.Segmenter()
         self.mode = "edge"
         self.seq = 0
+        self.t_shown = None        # when the last result was shown (for the READY screen)
         self.pending = {}          # seq -> (time sent, bytes sent, local (name, conf) or None)
         base = "gesture/%s/" % device
         self.t_event, self.t_raw, self.t_label = base + "event", base + "raw", base + "label"
@@ -81,6 +83,13 @@ class GestureApp:
             self.net.poll(now)
         self._expire(now)
         if window is None:
+            # Holding still never makes a window, so the model is not asked. Show that on
+            # the OLED instead of leaving the last gesture on screen.
+            if (self.t_shown is not None and not self.segmenter.capturing()
+                    and self.clock.ticks_diff(now, self.t_shown) > READY_MS):
+                self.t_shown = None
+                if hasattr(self.ui, "ready"):
+                    self.ui.ready(self.mode)
             return  # no complete movement yet: nothing to classify or send
         self.seq = (self.seq + 1) & 0xFFFF
         if self.mode == "edge":
@@ -149,6 +158,9 @@ class GestureApp:
             action = self.actions.get(name)
             if action:
                 self._publish(action[0], action[1])
+        elif hasattr(self.ui, "idle"):
+            self.ui.idle(name, conf, self.mode, lat)  # a movement, but not a gesture
+        self.t_shown = self.clock.ticks_ms()
         self._metric(seq, name, conf, lat, nbytes)
         gc.collect()
 
@@ -183,6 +195,20 @@ class HatUI:
         if self.display is not None:
             self.display.show(name.upper(), "conf %d%%" % int(conf * 100),
                               "%s %d ms" % (mode, lat_ms))
+
+    def idle(self, name, conf, mode, lat_ms):
+        # Its own signal, so the user sees the movement was noticed but ignored:
+        # dim white light and a short low tick (gestures: colour and a 2 kHz beep).
+        self.rgb.set(40, 40, 40)
+        self.buzzer.beep(500, 25)
+        if self.display is not None:
+            self.display.show("IDLE", "not a gesture" if name == "idle" else "unsure: " + name,
+                              "%s %d ms" % (mode, lat_ms))
+
+    def ready(self, mode):
+        self.rgb.set(0, 0, 0)
+        if self.display is not None:
+            self.display.show("READY", "mode: " + mode, "", "move to start")
 
 
 def run():

@@ -1,0 +1,28 @@
+{
+  "session": "20261216_200512_m1",
+  "person": "m1",
+  "reps": 20,
+  "blocks": [
+    {
+      "block": "edge_flick_down",
+      "true": "flick_down",
+      "mode": "edge",
+      "start": 1797444631.344,
+      "end": 1797444711.537,
+      "windows": 21
+    },
+    {
+      "block": "everyday",
+      "true": "everyday",
+      "mode": "edge",
+      "start": 1797445015.049,
+      "end": 1797445086.752,
+      "windows": 6
+    }
+  ],
+  "offline": {
+    "edge_feedback_of_10": "10",
+    "cloud_feedback_of_10": "0",
+    "reconnect_s": null
+  }
+}

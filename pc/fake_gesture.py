@@ -4,7 +4,7 @@ Usage:  python pc/fake_gesture.py shake [--broker 127.0.0.1]
 
 Publishes the event to gesture/<device>/event (the lamp flashes the gesture's
 colour) and the gesture's command from ACTIONS in pico/config.example.py
-(flicks switch the lamp's LED, shake and circle flip its red LED).
+(flicks switch the lamp's LED on and off).
 Use it to test the lamp and the dashboard without the gesture board.
 Needs: pip install paho-mqtt
 """

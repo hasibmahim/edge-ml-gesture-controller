@@ -9,6 +9,7 @@ from umqtt.simple import MQTTClient
 
 RETRY_MS = 5000
 PING_MS = 30000
+STUCK_MS = 20000   # a Wi-Fi join that is still "connecting" after this is restarted
 
 
 class Net:
@@ -22,11 +23,19 @@ class Net:
         self.wlan.active(True)
         self.wlan.connect(config.WIFI_SSID, config.WIFI_PASSWORD)  # returns at once
         self._next_try = time.ticks_ms()
+        self._join_t = time.ticks_ms()
         self._last_ping = time.ticks_ms()
         self.status_topic = "gesture/%s/status" % config.DEVICE_NAME
 
     def poll(self, now):
         if self.online:
+            if not self.wlan.isconnected():
+                # The hotspot went away. The MQTT socket does not notice this by itself
+                # (umqtt.simple only writes into a buffer), so without this check the board
+                # kept thinking it was online and never reconnected.
+                self._lost()
+                self._next_try = now
+                return
             try:
                 self.client.check_msg()  # non-blocking; calls on_message
                 if time.ticks_diff(now, self._last_ping) > PING_MS:
@@ -39,8 +48,15 @@ class Net:
             return
         self._next_try = time.ticks_add(now, RETRY_MS)
         if not self.wlan.isconnected():
-            if self.wlan.status() != network.STAT_CONNECTING:
+            stuck = time.ticks_diff(now, self._join_t) > STUCK_MS
+            if self.wlan.status() != network.STAT_CONNECTING or stuck:
+                if stuck:
+                    try:
+                        self.wlan.disconnect()
+                    except Exception:
+                        pass
                 self.wlan.connect(self.cfg.WIFI_SSID, self.cfg.WIFI_PASSWORD)
+                self._join_t = now
             return
         try:
             self._connect_mqtt()

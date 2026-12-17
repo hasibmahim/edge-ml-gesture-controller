@@ -240,6 +240,17 @@ def segmenter_lines_up_windows_on_movement_start():
 
 
 @test
+def long_shake_gives_one_window_not_a_second_gesture():
+    # A 4 s shake is longer than one window. The tail must not start a second
+    # window (it was classified as "circle" on the board); the next gesture after
+    # a pause must still be caught.
+    shake = [(0, 0, 1, 0, 0, 300 * math.sin(i * 0.9)) for i in range(200)]
+    flick = [(0, 0, 1, 0, 0, 300 * math.sin(i * 0.9)) for i in range(40)]
+    assert len(segment([STILL] * 50 + shake + [STILL] * 100)) == 1
+    assert len(segment([STILL] * 50 + shake + [STILL] * 100 + flick + [STILL] * 100)) == 2
+
+
+@test
 def train_export_and_generated_model_matches_sklearn():
     paths = make_dataset(TMP)
     model_path = os.path.join(TMP, "model.py")
@@ -339,8 +350,8 @@ def edge_mode_recognises_gestures():
         events = [m for t, m in net.sent if t == "gesture/g1/event"]
         assert events and '"%s"' % label in events[0]
         assert not any(t == "gesture/g1/raw" for t, _ in net.sent)
-        lamp = {"flick_up": "on", "shake": "red", "circle": "red"}[label]
-        assert ("iot/pico2/command", lamp) in net.sent, (label, net.sent)
+        lamp = [m for t, m in net.sent if t == "iot/pico2/command"]
+        assert lamp == (["on"] if label == "flick_up" else []), (label, lamp)
 
 
 @test
@@ -497,7 +508,9 @@ def web_console_keeps_simulated_rows_out_of_the_evaluation():
     hub = web_ui.HubState(device="g1", broker_host="127.0.0.1", broker_port=1)  # no broker there
     for mode in ("edge", "hybrid", "cloud"):
         rec = hub.simulate_gesture("shake", force_mode=mode)
-        assert rec["source"] == "sim" and rec["g"] == "shake", rec
+        # The real pico/model.py need not recognise the simulator's made-up shake,
+        # so only check that the row is there and marked as simulated.
+        assert rec["source"] == "sim" and rec["true_g"] == "shake" and rec["g"], rec
     assert hub.simulate_gesture("shake", force_mode="cloud", wan_drop=True)["error"] == "timeout"
     assert all(v["windows"] == 0 for v in hub.summary_stats().values())
     assert hub.export_csv().strip().count(chr(10)) == 0          # header only

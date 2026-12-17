@@ -10,6 +10,8 @@ WINDOW = 75        # samples = 1.5 s
 PRE_TRIGGER = 10   # samples kept from before the movement starts (0.2 s)
 ONSET_DPS = 60.0   # rotation speed that counts as "a movement has started"
 COOLDOWN = 15      # samples ignored after a window (0.3 s), so a gesture's tail doesn't retrigger
+QUIET = 15         # then the hand must be calm (below ONSET_DPS) this long (0.3 s) before a new
+                   # window can start: a long shake gives one window, not shake + "circle"
 CLASSES = ("idle", "shake", "circle", "flick_up", "flick_down")
 
 _STATS = ("mean", "std", "min", "max", "cross", "order")
@@ -103,13 +105,15 @@ class Segmenter:
     the rest after it. Data collection and the live app both use this, so the
     model is trained on windows lined up exactly like the ones it will see."""
 
-    def __init__(self, n=WINDOW, pre=PRE_TRIGGER, onset_dps=ONSET_DPS, cooldown=COOLDOWN):
+    def __init__(self, n=WINDOW, pre=PRE_TRIGGER, onset_dps=ONSET_DPS, cooldown=COOLDOWN, quiet=QUIET):
         self.ring = Ring(n)
         self.pre = pre
         self.onset2 = onset_dps * onset_dps
         self.cooldown = cooldown
         self._remaining = 0
         self._blocked = 0
+        self.quiet = quiet
+        self._calm = quiet  # samples in a row below the onset speed
 
     def push(self, s):
         """Add one sample. Returns a finished window, or None."""
@@ -120,11 +124,17 @@ class Segmenter:
                 self._blocked = self.cooldown
                 return self.ring.window()
             return None
+        moving = s[3] * s[3] + s[4] * s[4] + s[5] * s[5] > self.onset2
         if self._blocked:
             self._blocked -= 1
+            self._calm = 0
             return None
-        if self.ring.count > self.pre and s[3] * s[3] + s[4] * s[4] + s[5] * s[5] > self.onset2:
+        if not moving:
+            self._calm += 1
+            return None
+        if self.ring.count > self.pre and self._calm >= self.quiet:
             self._remaining = self.ring.n - self.pre - 1
+        self._calm = 0
         return None
 
     def capturing(self):

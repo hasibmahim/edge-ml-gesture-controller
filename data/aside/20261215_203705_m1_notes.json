@@ -1,0 +1,47 @@
+{
+  "session": "20261215_203705_m1",
+  "person": "m1",
+  "reps": 20,
+  "blocks": [
+    {
+      "block": "edge_shake",
+      "true": "shake",
+      "mode": "edge",
+      "start": 1797360854.572,
+      "end": 1797360905.161,
+      "windows": 21
+    },
+    {
+      "block": "edge_circle",
+      "true": "circle",
+      "mode": "edge",
+      "start": 1797360911.993,
+      "end": 1797360967.977,
+      "windows": 20
+    },
+    {
+      "block": "edge_flick_up",
+      "true": "flick_up",
+      "mode": "edge",
+      "start": 1797360972.137,
+      "end": 1797361022.041,
+      "windows": 21
+    },
+    {
+      "block": "edge_flick_down",
+      "true": "flick_down",
+      "mode": "edge",
+      "start": 1797361030.058,
+      "end": 1797361071.097,
+      "windows": 20
+    },
+    {
+      "block": "edge_idle",
+      "true": "idle",
+      "mode": "edge",
+      "start": 1797361075.353,
+      "end": 1797361148.136,
+      "windows": 20
+    }
+  ]
+}

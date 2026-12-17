@@ -1,0 +1,15 @@
+{
+  "session": "20261215_211508_m1",
+  "person": "m1",
+  "reps": 20,
+  "blocks": [
+    {
+      "block": "cloud_circle",
+      "true": "circle",
+      "mode": "cloud",
+      "start": 1797362126.214,
+      "end": 1797362136.069,
+      "windows": 0
+    }
+  ]
+}

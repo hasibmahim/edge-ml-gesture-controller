@@ -1,0 +1,15 @@
+{
+  "session": "20261216_201812_m1",
+  "person": "m1",
+  "reps": 20,
+  "blocks": [
+    {
+      "block": "everyday",
+      "true": "everyday",
+      "mode": "edge",
+      "start": 1797445097.07,
+      "end": 1797445697.452,
+      "windows": 161
+    }
+  ]
+}

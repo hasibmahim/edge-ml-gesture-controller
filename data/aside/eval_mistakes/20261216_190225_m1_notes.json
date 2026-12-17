@@ -1,0 +1,87 @@
+{
+  "session": "20261216_190225_m1",
+  "person": "m1",
+  "reps": 20,
+  "blocks": [
+    {
+      "block": "edge_shake",
+      "true": "shake",
+      "mode": "edge",
+      "start": 1797442945.586,
+      "end": 1797443028.15,
+      "windows": 20
+    },
+    {
+      "block": "edge_circle",
+      "true": "circle",
+      "mode": "edge",
+      "start": 1797443038.413,
+      "end": 1797443097.193,
+      "windows": 20
+    },
+    {
+      "block": "edge_flick_up",
+      "true": "flick_up",
+      "mode": "edge",
+      "start": 1797443153.774,
+      "end": 1797443202.761,
+      "windows": 20
+    },
+    {
+      "block": "edge_flick_down",
+      "true": "flick_down",
+      "mode": "edge",
+      "start": 1797443210.54,
+      "end": 1797443210.756,
+      "windows": 0
+    },
+    {
+      "block": "edge_idle",
+      "true": "idle",
+      "mode": "edge",
+      "start": 1797443218.583,
+      "end": 1797443282.659,
+      "windows": 20
+    },
+    {
+      "block": "cloud_shake",
+      "true": "shake",
+      "mode": "cloud",
+      "start": 1797443294.069,
+      "end": 1797443379.316,
+      "windows": 20
+    },
+    {
+      "block": "cloud_circle",
+      "true": "circle",
+      "mode": "cloud",
+      "start": 1797443383.204,
+      "end": 1797443458.084,
+      "windows": 22
+    },
+    {
+      "block": "cloud_flick_up",
+      "true": "flick_up",
+      "mode": "cloud",
+      "start": 1797443468.788,
+      "end": 1797443513.172,
+      "windows": 21
+    },
+    {
+      "block": "cloud_flick_down",
+      "true": "flick_down",
+      "mode": "cloud",
+      "start": 1797443519.704,
+      "end": 1797443583.204,
+      "windows": 21
+    },
+    {
+      "block": "cloud_idle",
+      "true": "idle",
+      "mode": "cloud",
+      "start": 1797443589.404,
+      "end": 1797443662.372,
+      "windows": 21
+    }
+  ]
+}

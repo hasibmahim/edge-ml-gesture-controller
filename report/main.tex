@@ -1,0 +1,327 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage{microtype}
+\usepackage{graphicx}
+\graphicspath{{figures/}{./}}  % figures/ locally, the project root on Overleaf
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{siunitx}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{textcomp}
+\usepackage{gensymb}
+
+\sisetup{detect-all}
+\captionsetup{font=small,labelfont=bf,margin=0.5em}
+\setlist{itemsep=1pt,topsep=3pt}
+\definecolor{edgeblue}{HTML}{0F4D92}
+\definecolor{cloudorange}{HTML}{D9822B}
+\definecolor{okgreen}{HTML}{2E7D4F}
+\definecolor{badred}{HTML}{B64342}
+\newcommand{\pass}{\textcolor{okgreen}{\textbf{met}}}
+\newcommand{\fail}{\textcolor{badred}{\textbf{not met}}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\renewcommand{\arraystretch}{1.15}
+
+\input{numbers}
+
+\title{Edge-ML Gesture Controller:\\ where should a tiny IoT device run its own recognition?}
+\author{Group 13: Syed Amin Al Mahim, Duong Vo, Yumish Niroula\\[2pt]
+\small 521043S Internet of Things, University of Oulu, autumn 2026\\
+\small Code and data: \url{https://github.com/hasibmahim/edge-ml-gesture-controller}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent We built a hand-held gesture controller from a Raspberry Pi Pico W and the TKJ HAT and used it to ask one question: should a small IoT device run its own recognition, or send the raw sensor data to a server? The board recognises four gestures (shake, circle, flick up, flick down) and ignores ordinary movements. A second Pico W acts as a lamp that follows the gestures over MQTT, and every event and measurement is stored in InfluxDB and shown in Grafana and in our own web console. We built the edge and the cloud path with the same features and the same decision tree, so only the place of the computation changes. Our answer is that the recognition belongs on the device. In a labelled live session the edge path sent \EdgeBytes{}~B per window against \CloudBytes{}~B for cloud, answered in \EdgeLatMed{}~ms against \CloudLatMed{}~ms, and kept giving feedback in the hand with Wi-Fi switched off, where cloud gave none. The tree itself costs almost nothing (1.7~kB of code, 71~\si{\micro\second}); the 40 features take 38~ms and are the real cost on the Pico. What limited accuracy was not where the tree ran but how much the gestures varied, from one recording day to the next and between a normal and a slow circle. That is a data problem, and it is where the next work should go.
+\end{abstract}
+
+% =====================================================================
+\section{Introduction}
+
+Small IoT devices usually sense and then send. The thinking is that the Pico W is too weak to do anything clever, so the clever part happens in the cloud. We wanted to test that idea on something concrete. A gesture controller is a good case, because the data is too big to stream for free (6 axes at 50~Hz) and the answer is needed fast, while the user still has the device in the hand.
+
+So the application is a remote control you hold in your hand. You do a gesture, the board recognises it and something happens: the OLED shows the gesture, the RGB LED takes the gesture's colour and the buzzer beeps. At the same time the board publishes the event over MQTT. A second Pico W (we call it the lamp) switches its LED on with a flick up and off with a flick down, and flashes the colour of every gesture. Everything is stored and plotted, so a user or a teacher can see what the controller did and how fast. Gesture control like this fits places where touching a screen is not practical: a workshop, a kitchen, a lab bench, or as an accessibility aid.
+
+The rest of the report follows that one question. Section~\ref{sec:architecture} shows how we built two paths that differ only in where the tree runs, Section~\ref{sec:methods} how the model was made small enough for the Pico, and Sections~\ref{sec:evaluation} and~\ref{sec:results} test the two paths against rules we fixed before measuring. The short version is that the edge path wins on everything the user feels: traffic, speed and, above all, working without the network. What still limits the controller is not the place of the computation but how differently one person does the same gesture from one day, or one speed, to the next.
+
+Table~\ref{tab:requirements} maps the project to the course template. The three required functions are all on the Pico. Of the optional ones we implemented wireless connectivity, cloud integration and edge machine learning. We did not build a native mobile app, and we did not enable data encryption on the broker; Section~\ref{sec:discussion} explains why and what is missing.
+
+\begin{table}[htbp]
+\centering
+\caption{Course requirements and where the project meets them.}
+\label{tab:requirements}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+Requirement & Status & How \\
+\midrule
+Sensor data collection & done & ICM-42670 accelerometer and gyroscope read over I\textsuperscript{2}C at 50~Hz (\code{pico/hat.py}) \\
+Data processing on the Pico & done & motion-triggered segmentation, 40 features, decision tree (\code{pico/features.py}, \code{model.py}) \\
+Output control & done & OLED, RGB LED and buzzer on the gesture board; LED and RGB LED on the lamp board \\
+\midrule
+Wireless connectivity & done & Wi-Fi + MQTT (umqtt.simple on both Picos, Mosquitto broker) \\
+Cloud integration & done & Node-RED writes events, metrics and status to InfluxDB~2.7; Grafana dashboard; server-side classifier \\
+Edge machine learning & done & the tree runs on the Pico; the same tree on the server for the comparison \\
+Mobile app & not done & a web console instead (Section~\ref{sec:app}); not a native app \\
+Security (encryption) & partly & TLS client code on the Pico, not enabled in the tested system \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Architecture}
+\label{sec:architecture}
+
+Figure~\ref{fig:architecture} shows the system in the three layers the course uses. We kept the layers strict on purpose. The Pico only talks to the broker, never directly to the lamp or the database, so any part can be replaced without touching the others.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{fig_architecture}
+\caption{System architecture. Blue: the edge path, where the Pico classifies and only sends the result. Orange, dashed: the cloud path, where the Pico sends the raw window and waits for the label. Grey: storage, dashboard and control. The two paths use the same feature code and the same tree.}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Sensor and device layer}
+
+The gesture board is a Pico~WH with the TKJ HAT from the Computer Systems course, in the red hand-held case. Table~\ref{tab:hardware} lists the parts we use. The IMU runs at 50~Hz. Because a gesture can start at any moment, the board does not classify a fixed clock window. It waits until the rotation speed $|\omega|$ goes over \SI{60}{\degree/s}, keeps the 10 samples from before that moment, and cuts a 1.5~s window of 75 samples on all six axes. After a window the board waits 0.3~s, and then it also needs the hand to be calm (below the gate) for another 0.3~s before a new window can start. The second rule is there because without it a long shake was cut into two windows, and the tail on its own looked like a circle. Data collection and the live app use the same segmenter, so the training windows are lined up exactly like the ones the model sees later. Figure~\ref{fig:gestures} shows what the five classes look like in these windows.
+
+\begin{table}[htbp]
+\centering
+\caption{Hardware of the two nodes.}
+\label{tab:hardware}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.2cm} l >{\raggedright\arraybackslash}X@{}}
+\toprule
+Part & Connection & Used for \\
+\midrule
+Raspberry Pi Pico WH (RP2040, 125~MHz, 264~kB RAM, CYW43439 Wi-Fi) & -- & gesture board, MicroPython \\
+ICM-42670 6-axis IMU & I\textsuperscript{2}C 0x69, GPIO 12/13 & motion, \(\pm\)8~g and \(\pm\)\SI{1000}{\degree/s} \\
+SSD1306 OLED 128\(\times\)64 & I\textsuperscript{2}C 0x3C & gesture, confidence, latency, mode \\
+RGB LED, buzzer & GPIO 18--20, GPIO 17 & colour and beep per gesture \\
+Buttons SW1, SW2 & GPIO 2, GPIO 22 & SW1 records training data, SW2 switches edge/cloud \\
+Second Pico W + TKJ HAT (lamp) & Wi-Fi & Pico LED on/off, RGB flash, temperature telemetry \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{fig_gestures}
+\caption{The five classes as the segmenter cuts them (310 training windows, one person, two sessions). Top: acceleration, median and interquartile band. Bottom: rotation speed $|\omega|$, median, interquartile band and five single windows. The dashed line is the \SI{60}{\degree/s} onset gate. Flicks are one short peak, a shake is a long burst, a circle stays just above the gate, and idle movements barely cross it.}
+\label{fig:gestures}
+\end{figure}
+
+\subsection{Network layer}
+
+Both Picos join a 2.4~GHz phone hotspot (the Pico W cannot join eduroam) and talk MQTT~3.1.1 to a Mosquitto broker in Docker on the laptop. Table~\ref{tab:topics} lists the topics. The gesture board uses a Last Will, so if it drops off the network the broker publishes \code{offline} for it and the dashboard sees the device disappear. Commands and status use QoS~1; the high-rate data uses QoS~0, because a late gesture is not worth retrying.
+
+\begin{table}[htbp]
+\centering
+\caption{MQTT topics. \code{dev} is the device name (\code{gesture1}).}
+\label{tab:topics}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+Topic & From \(\rightarrow\) to & Payload \\
+\midrule
+\code{gesture/dev/event} & board \(\rightarrow\) lamp, Node-RED & \code{\{"g":"shake","conf":0.93,"mode":"edge"\}}, only for real gestures \\
+\code{gesture/dev/raw} & board \(\rightarrow\) classifier & 903~B binary window (cloud mode) \\
+\code{gesture/dev/label} & classifier \(\rightarrow\) board & \code{"seq,label,conf"} \\
+\code{gesture/dev/metrics} & board \(\rightarrow\) Node-RED, logger & sequence, mode, label, confidence, latency, bytes \\
+\code{gesture/dev/mode} & web console \(\rightarrow\) board & \code{edge} or \code{cloud} \\
+\code{gesture/dev/status} & board (retained, Last Will) & \code{online} / \code{offline} \\
+\code{iot/pico2/command} & board \(\rightarrow\) lamp & \code{on} after flick up, \code{off} after flick down \\
+\code{iot/pico2/telemetry} & lamp \(\rightarrow\) Node-RED & LED state and temperature, every 10~s \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Data management and application layer}
+\label{sec:app}
+
+On the laptop, Docker Compose runs Mosquitto, Node-RED, InfluxDB~2.7 and Grafana~11. A Node-RED flow subscribes to events, metrics and status, turns the JSON into points with the device, mode and gesture as tags, and writes three measurements to InfluxDB (\code{gestures}, \code{metrics}, \code{device\_status}). Grafana reads them for a six-panel dashboard (Figure~\ref{fig:dashboards}).
+
+The cloud classifier is a small Python service. It subscribes to \code{gesture/+/raw}, unpacks the window, runs the same \code{features.py} and the same generated \code{model.py} as the Pico and publishes the label back. Using the same files was a deliberate choice. If the server ran a bigger model, edge and cloud would differ in two things at once and the comparison would say nothing clear.
+
+We also wrote a web console (\code{pc/web\_ui.py}) for the demo and for debugging (Figure~\ref{fig:dashboards}, bottom). It shows the status of both boards and the broker, the last result (including IDLE for ignored movements), the last raw window, the 40 features the tree sees, the edge vs cloud summary with every window's latency, and the model on the board with its training data. It has buttons to switch the board's mode and the lamp, and it can reload a saved session, which is how the screenshot shows the whole evaluation. We kept the design plain on purpose: colour only where it means something (each gesture keeps the colour of its LED, edge is blue and cloud orange as in our figures). It can be opened from a phone browser on the same hotspot, but it is a web page, not a mobile app.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{fig_grafana}\\[6pt]
+\includegraphics[width=\linewidth]{fig_console}
+\caption{Top: Grafana dashboard (Node-RED and InfluxDB) during the live session; the cloud blocks are the 1~KiB stretch in the bytes panel and the slow, jumpy line in the latency panel. Bottom: our web console after the session, with the session's board measurements reloaded (the boards were already off).}
+\label{fig:dashboards}
+\end{figure}
+
+% =====================================================================
+\section{Methods \& Tools}
+\label{sec:methods}
+
+\subsection{Data and features}
+
+Training data is recorded on the board itself, so it goes through exactly the same segmenter as the live app. \code{pico/collect.py} with \code{pc/capture.py} saves labelled windows over USB, and in cloud mode \code{pc/session.py} saves every raw window with the label the person was asked for. Our first data set taught us the most important thing about this data. It had 110 windows from one session and scored 0.90 in cross-validation, and a few days later it failed on the board: 19 of 20 flick downs came out as flick up. Nothing was wrong with the code. The same person simply did the gestures differently on another day; the shake, for example, had become mostly a twist around the z axis (peak about \SI{570}{\degree/s} against \SI{245}{\degree/s} before). So we built the final training set for variety rather than size. It has 310 windows from two sessions on the evening of 15 December (\code{data/m1\_s2.csv} with 158 and \code{data/m1\_s3.csv} with 152): fast and slow, standing and sitting, different grips, 40 idle windows of deliberately mixed movement (walking, typing, turning the board over, passing it between hands), and extra flick ups because that class was the weakest. Per class that is 56 shake, 65 circle, 57 flick up, 47 flick down and 85 idle. The plan was 50 per class from each of the three of us; Section~\ref{sec:discussion} comes back to that.
+
+Each window becomes 40 numbers. For each of the six axes we compute the mean, standard deviation, minimum, maximum, the number of mean crossings and the order of the peak and the dip, and we add the mean and standard deviation of the acceleration and rotation magnitudes. The crossings separate a shake from everything else. The order of peak and dip is what tells a flick up from a flick down: both are one sharp rotation, only in the opposite direction (Figure~\ref{fig:gestures}). The feature code is plain Python without numpy, so the very same file runs in MicroPython on the Pico and in CPython on the PC.
+
+\subsection{Model and deployment}
+
+We train scikit-learn decision trees with depth 3, 5 and 8 (\code{min\_samples\_leaf=3}) in \code{pc/train.py}. With one person, leave-one-person-out is not possible, so we report stratified 5-fold cross-validation. Before fixing these settings we checked them with \code{pc/tune.py}: depths 2 to 8 against minimum leaf sizes 1 to 5, each scored on 10 different shuffles of the folds, because one split alone moves macro-F1 by a few points. Depths 4 to 8 all ended within 0.01 of each other, leaf size changed almost nothing, and the plan settings held. We also tried three extra features (the balance between the positive and negative peak on each gyro axis) to help with flick up. They did not help (0.857 against 0.868 macro-F1), so we left the features as they were. \code{pc/export\_tree.py} turns the fitted tree into nested \code{if}/\code{else} MicroPython code, so the Pico needs no ML library at all: \code{model.py} is 1.7~kB. The model also gives a confidence, the share of training windows of the predicted class in its leaf, and the board only acts on gestures with confidence at least 0.6. Every result gets its own signal on the board: a gesture shows its name, its colour on the RGB LED and a 2~kHz beep; a movement that is not a gesture shows IDLE with a dim white light and a short low tick; after 2.5~s without movement the OLED goes back to READY. The idle signal matters more than it looks: without it a user cannot tell an ignored movement from a missed one.
+
+We compared the tree against two baselines fixed in our plan: always the most common class, and a depth-3 tree on the rotation energy alone. As an extra reference we also trained a small bidirectional GRU (8\,005 parameters) on the raw windows on a PC. It is not meant for the Pico; it only shows whether a sequence model would find much more in the data than the hand-made features.
+
+\subsection{Edge and cloud paths}
+
+\code{pico/main.py} holds the app. Every window gets a sequence number and is classified in the current mode:
+\begin{itemize}
+\item \textbf{Edge}: features and tree on the Pico; the board publishes the event (only for real gestures) and a metrics message.
+\item \textbf{Cloud}: the board packs the window as int16 (acceleration in mg, rotation in \SI{0.1}{\degree/s}), 3~B header + 900~B data, publishes it and waits for the label with the same sequence number. After 2~s without a reply the window counts as lost.
+\end{itemize}
+The latency is timed on the Pico with \code{time.ticks\_ms()}, from the moment the window is complete to the moment the label is known. For edge that is feature extraction plus the tree; for cloud it is packing, the round trip through the broker and the server's work. While a reply is pending, the main loop checks the socket every 2~ms instead of once per sample, so the cloud latency is not rounded up to the 20~ms sample period. Bytes are counted the same way in both modes: everything the board publishes or receives for that window, payload plus topic.
+
+\subsection{Tools and libraries}
+
+MicroPython on both Picos, with \code{umqtt.simple} and the \code{ssd1306} driver from micropython-lib. The HAT driver (\code{pico/hat.py}) is our own MicroPython port; the pin numbers and the ICM-42670 register setup come from the TKJHAT SDK (MIT license, University of Oulu). On the PC: Python~3.11, paho-mqtt~2, scikit-learn~1.9, PyTorch for the GRU reference, and matplotlib for the figures. Services: \code{eclipse-mosquitto:2}, \code{influxdb:2.7}, \code{nodered/node-red:4.0} with \code{node-red-contrib-influxdb}, and \code{grafana/grafana:11.3.0}, all in one Docker Compose file. A test suite (\code{tests/test\_project.py}, 25 tests) runs the board logic against fakes, checks the cloud classifier through a real broker and checks the dashboard configuration. We used Claude Code as an AI assistant for code, figures and drafting. Every number in this report comes from the CSV files in \code{results/}.
+
+% =====================================================================
+\section{Evaluation}
+\label{sec:evaluation}
+
+We fixed the evaluation in our plan before recording any data, including the rules that decide each comparison. This matters, because otherwise it is too easy to pick the story after seeing the numbers.
+
+The scenarios build on each other. The first checks that the model is good enough and small enough to be worth putting on the Pico at all; the other three compare the two paths in the situations a user meets.
+\begin{enumerate}[leftmargin=*]
+\item Model size. Trees of depth 3, 5 and 8 against the two baselines, with cross-validated accuracy and macro-F1, inference time and memory measured on the Pico with \code{pico/bench.py} (50 runs each, 125~MHz), and code size.
+\item Edge vs cloud. Same board, same person, same model; only the mode changes. In a guided session (\code{pc/session.py}) the person was asked for 20 of each gesture and 20 ordinary non-gesture movements, first in edge mode and then in cloud mode. The script switches the mode over MQTT and labels every window with what the person was asked to do, so we get live accuracy and not only timing. We measured bytes per window, latency from window to label, lost windows, and live accuracy and macro-F1. The session ran on 16 December, the day after the training data was recorded.
+\item Wi-Fi off. With the hotspot switched off, the person did 10 gestures in edge mode and 10 in cloud mode and counted how many still gave feedback on the board. Then the hotspot was switched on again and we measured how long the boards took to be back online at the broker.
+\item Everyday use. \EverydayMin{}~minutes of normal activity with the board in the hand and no intended gestures, in edge mode, counting false gestures.
+\end{enumerate}
+Each comparison has a decision rule from the plan, listed with its outcome in Table~\ref{tab:rules}. The controller is usable if macro-F1 is at least 0.80 and it beats both baselines, and we deploy the smallest depth within 2 points of the best. Edge uses less traffic if it sends at most a tenth of the bytes of cloud. Edge is faster if the 95\% bootstrap interval of the difference in median latency is above zero, and we call the difference noticeable only above 100~ms. Edge is robust if every gesture still gives local feedback with Wi-Fi off.
+
+% =====================================================================
+\section{Results}
+\label{sec:results}
+
+Every rule from the plan was met (Table~\ref{tab:rules}). The sections below go through the evidence in the order of the scenarios, and they also show what the rules do not cover: the trade-offs inside the model and the false gestures in everyday use.
+
+\begin{table}[htbp]
+\centering
+\caption{Decision rules fixed in the plan before any data was recorded, and the outcome.}
+\label{tab:rules}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{5.6cm} l@{}}
+\toprule
+Rule & Measured & Outcome \\
+\midrule
+Usable: macro-F1 $\geq$ 0.80, above both baselines & 0.876 offline (baselines 0.086, 0.664); live \EdgeFone{} edge, \CloudFone{} cloud & \pass \\
+Smallest depth within 2 points of the best & depth 5 at 0.876, depth 8 at 0.880 & depth 5 \\
+Edge traffic $\leq$ 1/10 of cloud & \EdgeBytes{} against \CloudBytes{}~B, ratio \BytesRatio{} & \pass \\
+Edge faster: 95\% CI of median difference $>0$ & \DiffLo{} to \DiffHi{}~ms & \pass \\
+Noticeable: difference $>100$~ms & median \EdgeLatMed{} against \CloudLatMed{}~ms & \pass \\
+Edge robust: feedback for every gesture without Wi-Fi & edge \OfflineEdge{} of 10, cloud \OfflineCloud{} of 10 & \pass \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Model size and baselines}
+
+The model is good enough and almost free to run, and what limits it is the data rather than its size. Figure~\ref{fig:depth} and Table~\ref{tab:depth} show the offline results on the final training set. Depth 5 and depth 8 pass the 0.80 macro-F1 line and are well above both baselines. Depth 3 does not: at 0.68 it is no better than the rotation-energy baseline, because it has too few splits to keep idle and the two flicks apart. Depth 8 is only 0.004 better than depth 5, so by our rule we deploy depth 5. On the Pico the tree takes 64--71~\si{\micro\second}, while computing the 40 features takes 38~ms, about 540 times more. So on this board the model is almost free and the feature code is the thing to optimise.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{fig_depth}
+\caption{(a) Cross-validated accuracy (hatched) and macro-F1 (solid) of the baselines and the three trees, 310 windows. (b) Inference time measured on the Pico and size of the generated code.}
+\label{fig:depth}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Offline comparison (5-fold cross-validation, one person, two sessions, 310 windows). Times measured on the Pico at 125~MHz, mean of 50 runs.}
+\label{tab:depth}
+\small
+\begin{tabular}{@{}l S[table-format=1.3] S[table-format=1.3] S[table-format=1] S[table-format=4] S[table-format=2] S[table-format=3]@{}}
+\toprule
+Model & {Accuracy} & {Macro-F1} & {Leaves} & {Code (B)} & {Infer (\si{\micro\second})} & {RAM (B)} \\
+\midrule
+Majority class & 0.274 & 0.086 & {--} & {--} & {--} & {--} \\
+Rotation-energy threshold & 0.694 & 0.664 & {--} & {--} & {--} & {--} \\
+Tree, depth 3 & 0.755 & 0.680 & 7 & 826 & 64 & 592 \\
+Tree, depth 5 (deployed) & 0.874 & 0.876 & 14 & 1679 & 71 & 992 \\
+Tree, depth 8 & 0.877 & 0.880 & 17 & 2116 & 69 & 1200 \\
+\midrule
+Bi-GRU on raw windows (PC only) & \GruAcc & \GruFone & {--} & {--} & {--} & {--} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three more results point the same way: more model would not have helped much, more varied data did. Per class, the deployed tree recalls flick up 91\%, shake 91\%, circle 88\%, flick down 85\% and idle 84\%. The two flicks are the hardest pair, because both are one sharp rotation, only in opposite directions, and about half of my flick ups start with a small dip before the upward swing. Equal class weights did not fix that, but 30 more flick ups in both styles did: after the first session flick up was at 65\%. Second, the GRU reference on the PC was clearly ahead of the tree on the first session alone (0.918 against 0.855 macro-F1), which looked like a real argument for the cloud. With both sessions it fell behind (\GruFone{} against 0.876). With about 300 windows its extra capacity does not pay off reliably, and it would need the whole raw window on the server for every gesture, the very traffic and network dependency that edge avoids, so it stayed a reference. Third, cross-validation mixes windows from the same session in training and test, so it is optimistic. Trained on one session and tested on the other, the depth-5 tree got 0.80 accuracy and 0.81 macro-F1 one way and 0.81 and 0.78 the other way, about 7 points below cross-validation. That is the number we trust more, and it is much better than the first data set, which dropped to almost nothing on a new day.
+
+\subsection{Edge vs cloud}
+
+\LiveResults
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{fig_live_confusion}\\[4pt]
+\includegraphics[width=\linewidth]{fig_live_latency_bytes}
+\caption{Live session, one person, same tree in both modes. Top: what the person was asked to do against what the board answered. Bottom: (a) latency per window, timed on the Pico, with the 95\% bootstrap interval of the median; (b) bytes sent and received per window.}
+\label{fig:live}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Live session results. Latency from complete window to known label, timed on the Pico.}
+\label{tab:live}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & Edge & Cloud \\
+\midrule
+Windows (lost) & \EdgeWin{} (0) & \CloudWin{} (\CloudLost) \\
+Bytes per window & \EdgeBytes & \CloudBytes \\
+Median latency (ms) [95\% CI] & \EdgeLatMed{} [\EdgeLatLo--\EdgeLatHi] & \CloudLatMed{} [\CloudLatLo--\CloudLatHi] \\
+95th percentile latency (ms) & \EdgeLatPnf & \CloudLatPnf \\
+Live accuracy / macro-F1 & \EdgeAcc\% / \EdgeFone & \CloudAcc\% / \CloudFone \\
+Feedback with Wi-Fi off & \OfflineEdge{} of 10 & \OfflineCloud{} of 10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Wi-Fi off and everyday use}
+
+\OfflineResults
+
+% =====================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\DiscussionLive
+
+At first we thought of edge vs cloud mainly as a speed question. After the measurements we see it as a question of what happens when something changes. The cloud path worked and lost no windows, but it answered in about 40~ms on one evening and in about 400~ms on the next, on the same hotspot with the same code, and it gave no feedback at all without Wi-Fi. It depends on three extra things working at the same moment: the Wi-Fi, the broker and the server. The edge path depends on none of them for the part the user actually feels, the feedback in the hand. The same theme showed up in the model. The tree did well on gestures done the way they were recorded and worse when they changed, between days or between a normal and a slow circle. Moving the tree to a server does not help with that, because the server runs the same tree on the same window. So our results support putting the recognition on the device, and they say that the effort after that belongs in the data.
+
+Some of our evidence is weaker than it looks, and we want to state that plainly. All training and test data come from one person. The plan asked for three people and a leave-one-person-out test, and without it we cannot claim the controller works for a new user. The training data also comes from two sessions on one evening and the live test was the next day, so the cross-session score of about 0.8 is the honest estimate, and a week later it would likely be lower. More sessions spread over different days would help more than any change to the model, but the circle experiment shows what that costs a small tree: covering slow circles took accuracy away from the flicks, so a larger data set may also need a deeper tree or better flick features. Finally, our ``cloud'' is a laptop on the same hotspot, one hop away. A real cloud server would add more distance and more variation, so even our slow cloud numbers are close to a best case, and a real deployment would make the argument for edge stronger, not weaker.
+
+Three weaknesses are about the controller as a product. The everyday test gave 0.7 false gestures per minute, all flick downs, and for a lamp that is too many. A simple fix would be to accept a flick only after a short still moment before it, or to arm the controller with a button, but we did not get to test either. The boards come back after a short outage but not after a long one, and we did not find out why. And the broker accepts anonymous connections without TLS. That is fine on a private hotspot for a course demo, but not for a product: the Pico code can already open a TLS connection, and the next step is a broker listener on port 8883 with a password file and a CA certificate on the board.
+
+Going back to the application area from the introduction: for a hand-held controller, the edge design is the right one. The traffic is lower by an order of magnitude, the response is faster, and above all the controller keeps working when the network does not. The cloud still has a job, but a different one: storing what happened, showing it on a dashboard, and training better models from the windows it collects.
+
+\section*{Work split}
+\small
+Syed Amin Al Mahim: Pico firmware, ML pipeline, evaluation, report. Duong Vo: board check, data collection, evaluation runs. Yumish Niroula: broker, lamp Pico, Node-RED, InfluxDB and Grafana.
+
+\end{document}

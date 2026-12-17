@@ -2,9 +2,7 @@
 
 A plain Pico W that switches its onboard LED when the gesture controller sends
 `on` or `off` to `iot/pico2/command`. This is the group's exercise 3 device code.
-With a TKJ HAT on it, `red` flips the HAT's red LED (GPIO 14, next to R8); the
-controller sends that on shake and circle. `red_on` and `red_off` set it directly.
-The HAT's RGB LED flashes for 1.5 s in the colour of every gesture the controller
+The HAT's RGB LED flashes for 3 s at full brightness in the colour of every gesture the controller
 reports on `gesture/<device>/event`: shake red, circle green, flick_up orange,
 flick_down purple.
 

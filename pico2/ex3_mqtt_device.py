@@ -4,14 +4,13 @@ from binascii import hexlify
 from machine import PWM, Pin, unique_id
 from umqtt.simple import MQTTClient
 import json
+import network
 import time
 import config
 import sensors
 import wifi
 
 led = Pin("LED", Pin.OUT)
-# Red LED on the TKJ HAT (next to R8), GPIO 14, active high. Harmless on a Pico without the HAT.
-red = Pin(14, Pin.OUT, value=0)
 # RGB LED on the TKJ HAT, GPIO 18/19/20, common anode (low = on). It flashes the
 # colour of each gesture the controller reports on gesture/<device>/event.
 _rgb = []
@@ -22,7 +21,7 @@ for _p in (18, 19, 20):
     _rgb.append(_pwm)
 GESTURE_COLOURS = {"shake": (255, 0, 0), "circle": (0, 255, 0),
                    "flick_up": (255, 160, 0), "flick_down": (160, 0, 255)}
-FLASH_MS = 1500
+FLASH_MS = 3000
 _flash_until = None
 
 TELEMETRY = ("iot/%s/telemetry" % config.DEVICE_NAME).encode()
@@ -68,13 +67,6 @@ def on_message(topic, msg):
         led.value(1)
     elif msg == b"off":
         led.value(0)
-    elif msg == b"red":
-        # Shake and circle send this: each one flips the red LED
-        red.value(1 - red.value())
-    elif msg == b"red_on":
-        red.value(1)
-    elif msg == b"red_off":
-        red.value(0)
     else:
         print("Unknown command:", msg)
 
@@ -100,7 +92,7 @@ def connect_mqtt():
 
 
 def telemetry():
-    data = {"device": config.DEVICE_NAME, "room": config.ROOM, "led": led.value(), "red": red.value()}
+    data = {"device": config.DEVICE_NAME, "room": config.ROOM, "led": led.value()}
     data.update(sensors.read())
     return json.dumps(data).encode()
 
@@ -127,6 +119,10 @@ def main():
                 backoff = 1
                 last_publish = time.ticks_add(time.ticks_ms(), -interval_ms)
 
+            if not network.WLAN(network.STA_IF).isconnected():
+                # The hotspot went away. The MQTT socket does not notice this by itself,
+                # so without this check the board never reconnected.
+                raise OSError("Wi-Fi lost")
             client.check_msg()
             rgb_tick()
             if time.ticks_diff(time.ticks_ms(), last_publish) >= interval_ms:

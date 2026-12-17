@@ -22,11 +22,10 @@ HYBRID_CONF = 0.85
 # with collect.py on purpose: change it there and re-record, never in one place only.
 
 # Gesture -> (topic, payload) sent to another device. These drive the lamp, a
-# second Pico running the code in pico2/: flicks switch its Pico LED on and off,
-# shake and circle each flip the red LED on its HAT.
+# second Pico running the code in pico2/: flicks switch its Pico LED on and off.
+# The lamp also flashes its RGB LED for every gesture event, so shake and circle
+# need no command of their own.
 ACTIONS = {
     "flick_up": ("iot/pico2/command", "on"),
     "flick_down": ("iot/pico2/command", "off"),
-    "shake": ("iot/pico2/command", "red"),
-    "circle": ("iot/pico2/command", "red"),
 }

@@ -1,0 +1,26 @@
+{
+  "session": "20261216_200512_m1",
+  "person": "m1",
+  "reps": 20,
+  "blocks": [
+    {
+      "block": "edge_flick_down",
+      "true": "flick_down",
+      "mode": "edge",
+      "start": 1797444631.344,
+      "end": 1797444711.537,
+      "windows": 21
+    }
+  ],
+  "offline": {
+    "edge_feedback_of_10": "10",
+    "cloud_feedback_of_10": "0",
+    "reconnect_s": {
+      "iot/pico2/status": 2.0,
+      "gesture/gesture1/status": 4.0
+    },
+    "reconnect_note": "session.py missed the reconnect (the boards were back before Enter). Times from logs: hotspot off 20:12:21 (laptop WLAN log), both boards closed their MQTT link 20:12:30 (broker log, 9 s), laptop back on hotspot 20:14:07, lamp online 20:14:09, gesture board 20:14:11. Seconds are after the hotspot network was back. User saw about 10-15 s from switching it on.",
+    "loss_detected_s": 9.0
+  },
+  "notes": "First everyday attempt (6 windows) dropped: gestures were done by mistake; redone in 20261216_201812."
+}

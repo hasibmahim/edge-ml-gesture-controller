@@ -2,7 +2,16 @@
 
 A Pico W with the TKJ HAT recognises gestures (shake, circle, flick up, flick down) with a decision tree running on the device. It sends MQTT commands and compares on-device ("edge") with server ("cloud") classification. The team outline and workflow are in [PROJECT_PLAN.md](PROJECT_PLAN.md). The plan we hand in is [plan/plan-group13.tex](plan/plan-group13.tex).
 
-**Status (27 Nov 2026):** the project plan is handed in (`plan/plan-group13.tex`) and the project work starts now. **Nothing has run on a real Pico or HAT yet and no gesture data has been recorded.** The code here is a first draft, only run against fakes on a PC and not yet reviewed by the group, so treat it as untested. `pico/model.py` is a placeholder trained on made-up gestures, and `results/synthetic_demo/` holds its results. They say nothing about the real device. Real results go in `results/` once the group has recorded data.
+**Status (16 Dec 2026):** done and evaluated on the real boards. Report: `report/main.tex` (PDF built with `report/build.ps1`).
+
+| Result (one person, live session) | Edge | Cloud |
+|---|---|---|
+| Bytes per window | 53 | 1015 |
+| Median latency, window to label (ms) | 38 | 384 |
+| Live accuracy / macro-F1 | 83% / 0.83 | 95% / 0.95 (circle block repeated, see report) |
+| Feedback with Wi-Fi off | 10 of 10 | 0 of 10 |
+
+Deployed model: decision tree depth 5, 14 leaves, 1.7 kB, 71 µs on the Pico (features 38 ms), 0.876 macro-F1 in 5-fold CV on 310 windows from two sessions, about 0.8 when trained on one session and tested on the other. Everyday use: 0.7 false gestures per minute (all flick down). Weak points are in the report: one person only, and cloud latency varied from about 40 ms to 400 ms on the same hotspot.
 
 ---
 
@@ -32,7 +41,7 @@ sequenceDiagram
     alt Edge Mode (On-Device Tree)
         P1->>P1: Extract 40 features + predict(x) (~1–5 ms)
         P1->>B: gesture/<dev>/event (~70 B JSON, only if gesture != idle)
-        P1->>B: iot/pico2/command ("on" / "off" on flick_up / flick_down, "red" on shake / circle)
+        P1->>B: iot/pico2/command ("on" / "off" on flick_up / flick_down)
         B->>P2: Toggle LED
     else Cloud Mode (Raw Window Offload)
         P1->>B: gesture/<dev>/raw (903 B binary int16)
@@ -62,8 +71,8 @@ A topic is the name of the channel a message is published on. Devices never talk
 | `gesture/<dev>/metrics` | gesture board → Node-RED, `pc/eval_logger.py` | `{"seq", "mode", "g", "conf", "lat_ms", "bytes"}` per classified window |
 | `gesture/<dev>/mode` | anyone → gesture board | `edge`, `cloud` or `hybrid` |
 | `gesture/<dev>/status` | gesture board | `online` / `offline` (retained, Last Will) |
-| `iot/pico2/command` | gesture board → lamp | `on`, `off`, `red` (see the table below) |
-| `iot/pico2/telemetry` | lamp | `{"led": 1, "red": 0, "temperature_c": ...}` every 10 s |
+| `iot/pico2/command` | gesture board → lamp | `on`, `off` (see the table below) |
+| `iot/pico2/telemetry` | lamp | `{"led": 1, "temperature_c": ...}` every 10 s |
 | `iot/pico2/status` | lamp | `online` / `offline` (retained, Last Will) |
 
 What the lamp (second Pico with a TKJ HAT) does for each gesture:
@@ -72,8 +81,8 @@ What the lamp (second Pico with a TKJ HAT) does for each gesture:
 |---|---|---|
 | flick_up | `on` | Pico LED on, RGB flashes orange |
 | flick_down | `off` | Pico LED off, RGB flashes purple |
-| shake | `red` | red LED (GPIO 14, next to R8) flips, RGB flashes red |
-| circle | `red` | red LED flips, RGB flashes green |
+| shake | none | RGB flashes red |
+| circle | none | RGB flashes green |
 
 Test the lamp without the gesture board: `python pc/fake_gesture.py shake` sends exactly what the board sends after a shake. Watch all traffic: `docker exec stack-mosquitto-1 mosquitto_sub -t "#" -v`.
 
@@ -97,11 +106,14 @@ Test the lamp without the gesture board: `python pc/fake_gesture.py shake` sends
 | `pc/eval_logger.py` | PC | Logs the Pico's metrics to CSV during evaluation runs |
 | `pc/plots.py` | PC | Summary table with bootstrap confidence intervals, and plots for the report |
 | `pc/fake_gesture.py` | PC | Pretends to be the gesture board: sends one gesture's event and lamp command, to test the lamp and dashboard |
-| `pc/web_ui.py` | PC | Web console: live gestures and metrics from MQTT, mode switch, lamp on/off, interactive session coach & pacer. Its simulator is for demos only: simulated rows never enter the hardware summary or the CSV export. |
+| `pc/web_ui.py` + `pc/web_ui_page.html` | PC | Web console: board and lamp status, last result (IDLE included), last raw window, the 40 features, edge vs cloud summary, model and training data, mode switch, lamp on/off. `--load "results/live/*_windows.csv"` reloads a saved session. Its simulator is for demos only: simulated rows are tagged SIM and never enter the summary or the CSV export. |
+| `pc/session.py` | PC | Guided live evaluation: edge and cloud blocks with known labels, Wi-Fi off test, everyday use. Writes `results/live/`; in cloud mode it also saves raw windows to `data/live_<person>.csv` (held-out, not for training) |
+| `pc/tune.py` | PC | Repeated stratified CV over tree depth and leaf size |
+| `pc/train_gru.py` | PC | Bidirectional GRU reference on raw windows (PC only, not deployed) |
 | `stack/` | Docker | Mosquitto broker, Node-RED flow (`nodered/flows.json`), InfluxDB v2 and provisioned Grafana dashboard (`grafana/dashboards/gesture_controller.json`) |
 | `docs/index.html` | Docs | GitHub Pages project website and print-to-PDF report template |
 | `PROJECT_PLAN.md` | Docs | Team outline and workflow: steps, who does what, timeline, open decisions |
-| `tests/test_project.py` | PC | 24 tests with fake hardware, stack validation, plus a real MQTT broker test |
+| `tests/test_project.py` | PC | 25 tests with fake hardware, stack validation, plus a real MQTT broker test |
 
 ## Setup
 
@@ -138,19 +150,17 @@ imu = hat.ICM42670(i); print(imu.read())          # flat on the table: az near 1
    ```
    This writes `pico/model.py`, plus `results/depth_results.csv`, `results/per_person.csv`, `results/baselines.csv`, `results/confusion_depth*.png` and `results/model_d*.py`.
 3. **Run the app.** Copy `model.py` to the Pico. `main.py` starts on boot.
-4. **Second device:** a second Pico running the code in `pico2/` (see its README) turns its LED on and off with flick up and flick down, and shake or circle flips the red LED on its HAT (see `ACTIONS` in the config).
+4. **Second device:** a second Pico running the code in `pico2/` (see its README) turns its LED on and off with flick up and flick down (see `ACTIONS` in the config), and flashes its HAT's RGB LED in the colour of every gesture.
 5. **Evaluate:**
    ```bash
-   python pc/cloud_classifier.py --broker <ip>
-   python pc/eval_logger.py --broker <ip> --mode edge  --out results/edge.csv
-   python pc/eval_logger.py --broker <ip> --mode cloud --out results/cloud.csv
+   python pc/cloud_classifier.py --broker localhost
+   python pc/session.py --person m1 --reps 20 --minutes 10
    ```
-   - Do the same set of gestures in each mode, for example 20 of each.
-   - For the Wi-Fi drop test, turn off the hotspot during a run. Edge keeps working on the Pico; cloud logs timeouts.
+   - The script asks for 20 of each gesture in edge mode, then in cloud mode, then runs the Wi-Fi off test and 10 minutes of everyday use.
    - Copy `results/model_d*.py` to the Pico, run `bench.py`, and save its CSV output as `results/bench.csv`.
-   - Make the plots:
+   - Make the figures and `report/numbers.tex`:
      ```bash
-     python pc/plots.py "results/edge.csv" "results/cloud.csv"
+     python report/figures/make_figures.py
      ```
 6. **Tests:**
    ```bash
@@ -167,6 +177,7 @@ imu = hat.ICM42670(i); print(imu.read())          # flat on the table: az near 1
 - **Known limits.**
   - Feature extraction on the Pico may take long enough to delay one sample. The loop resyncs; `bench.py` measures it.
   - umqtt.simple sends at QoS 0 here. MQTT connect can block briefly when the broker is unreachable.
+  - umqtt.simple does not notice a lost access point (a publish only fills a buffer). Both boards therefore check `wlan.isconnected()` in their main loop; without it they never reconnected after the hotspot came back (found in the Wi-Fi off test).
   - TLS (`MQTT_SSL` in the config) is written but not tested on hardware.
   - Hybrid mode only helps if the server runs a bigger tree: `python pc/cloud_classifier.py --model results/model_d8.py`.
 - **Credits.** The TKJHAT SDK (MIT, University of Oulu, Raisul Islam and Iván Sánchez Milara) is the reference for pins and IMU registers. scikit-learn, umqtt.simple and the ssd1306 driver are libraries. The application logic, features, exporter and evaluation are ours.

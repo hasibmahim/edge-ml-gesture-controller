@@ -1,0 +1,15 @@
+{
+  "session": "20261215_214200_m1",
+  "person": "m1",
+  "reps": 20,
+  "blocks": [
+    {
+      "block": "edge_idle",
+      "true": "idle",
+      "mode": "edge",
+      "start": 1797365195.171,
+      "end": 1797365243.882,
+      "windows": 23
+    }
+  ]
+}
