@@ -2,7 +2,7 @@
 
 A Pico W with the TKJ HAT recognises gestures (shake, circle, flick up, flick down) with a decision tree running on the device. It sends MQTT commands and compares on-device ("edge") with server ("cloud") classification. The team outline and workflow are in [PROJECT_PLAN.md](PROJECT_PLAN.md). The plan we hand in is [plan/plan-group13.tex](plan/plan-group13.tex).
 
-**Status (16 Dec 2026):** done and evaluated on the real boards. Report: `report/main.tex` (PDF built with `report/build.ps1`).
+**Status (17 Dec 2026):** done and evaluated on the real boards. Report: [`report/main.pdf`](report/main.pdf) (source `report/main.tex`, built with `report/build.ps1`). Demo video (about 5 min): [OneDrive folder, University of Oulu](https://unioulu-my.sharepoint.com/:f:/r/personal/msyedami26_univ_yo_oulu_fi/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Fmsyedami26%5Funiv%5Fyo%5Foulu%5Ffi%2FDocuments%2FIoT2026%20Group13%20Demo%20Video&share=cgqQ8HU6h6DvT6KJyH3FfY25EgUCRkGqhqb%5F9ppgRAVy%5FRVNAA).
 
 | Result (one person, live session) | Edge | Cloud |
 |---|---|---|
