@@ -146,6 +146,7 @@ Done:
 Not done yet (the project work starts now):
 - **Nothing has run on the real board.** Step 1 is the first real test.
 - No gesture data has been recorded. `pico/model.py` is a placeholder trained on made-up gestures, and the 100% accuracy in `results/synthetic_demo/` means nothing for the real device.
+- The code in this repository is a first draft. It has only been run against fakes on a PC, never on the hardware, and the three of us have not reviewed it yet. Treat all of it as untested.
 - Broker, second Pico, Node-RED, InfluxDB and Grafana for this project.
 - TLS.
 
@@ -169,5 +170,6 @@ Not done yet (the project work starts now):
 
 ## 11. Rules
 
+- Copying from other students is not allowed.
 - We cite what we reuse: the TKJHAT SDK (MIT, University of Oulu) for pins and sensor registers, scikit-learn, umqtt.simple, the ssd1306 driver.
 - Never put Wi-Fi passwords in the repository. `config.py` stays on your own machine.

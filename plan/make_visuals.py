@@ -1,9 +1,12 @@
-"""Generates visual diagrams and figures for the Group 13 repository and docs.
+"""Figures for the plan web page in docs/ (made in November, before we had real data).
 
-Outputs in ../docs/figures/:
-  - hardware_overview.png: Front & back photos of the Group 13 controller + GPIO/I2C pinout diagram
-  - gesture_waveforms.png: 5-class 6-axis IMU signatures + 0.2s pre-trigger & 60 deg/s onset gate
-  - edge_vs_cloud_comparison.png: MQTT payload breakdown (Edge vs Hybrid vs Cloud) & LOPO baselines
+Writes to ../docs/figures/:
+  hardware_overview.png         photos of our board, front and back, and the pins we use
+  gesture_waveforms.png         what the five classes look like on the six IMU axes
+  edge_vs_cloud_comparison.png  bytes per window in each mode, and the planned baselines
+
+The gesture shapes and the baseline numbers here are made up for the plan.
+The real results are in the report.
 """
 
 import math
@@ -21,7 +24,7 @@ ROOT = HERE.parent
 OUT = ROOT / "docs" / "figures"
 sys.path.insert(0, str(ROOT / "pico"))
 
-import features  # noqa: E402
+import features
 
 
 def _gauss(t, c, w):

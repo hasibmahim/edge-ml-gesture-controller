@@ -28,8 +28,8 @@ from sklearn.tree import DecisionTreeClassifier
 HERE = os.path.dirname(os.path.abspath(__file__))
 PICO = os.path.join(HERE, "..", "pico")
 sys.path.insert(0, PICO)
-import features  # noqa: E402  (shared with the Pico)
-from export_tree import tree_to_micropython  # noqa: E402
+import features  # shared with the Pico
+from export_tree import tree_to_micropython
 
 DEPTHS = (3, 5, 8)
 

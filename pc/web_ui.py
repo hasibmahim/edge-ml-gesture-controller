@@ -41,9 +41,9 @@ RESULTS_DIR = os.path.join(ROOT, "results")            # real results from train
 SYNTH_DIR = os.path.join(RESULTS_DIR, "synthetic_demo")  # results of the made-up bootstrap data
 sys.path[:0] = [PICO, HERE]
 
-import features  # noqa: E402
-import cloud_classifier  # noqa: E402
-import main as pico_main  # noqa: E402
+import features
+import cloud_classifier
+import main as pico_main
 
 
 def _gauss(t, c, w):

@@ -1,8 +1,8 @@
-"""Small bidirectional GRU used by the cloud classifier.
+"""The small bidirectional GRU we compare the tree against (reference only).
 
-The model sees one window as 75 time steps with 6 channels (ax, ay, az, gx, gy,
-gz). It is intentionally tiny so it trains on a CPU in seconds and runs on the
-PC without a GPU. train_gru.py writes the checkpoint; gru_server.py loads it.
+It sees one window as 75 time steps with 6 channels (ax, ay, az, gx, gy, gz).
+We kept it tiny on purpose, so it trains on a CPU in seconds. train_gru.py
+trains it and writes the checkpoint; GRUClassifier below loads it again.
 
 Checkpoint contents:
     state_dict, classes, mean, std, hidden, dropout, window, sample_rate_hz

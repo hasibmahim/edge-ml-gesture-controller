@@ -18,7 +18,7 @@ from array import array
 HERE = os.path.dirname(os.path.abspath(__file__))
 PICO = os.path.join(HERE, "..", "pico")
 sys.path.insert(0, PICO)
-import features  # noqa: E402
+import features
 
 HEADER = "<HB"
 

@@ -17,8 +17,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
-import style  # noqa: E402
-from style import GESTURE, LABEL, MODE, ORDER, PALETTE, plt  # noqa: E402
+import style
+from style import GESTURE, LABEL, MODE, ORDER, PALETTE, plt
 
 RES = os.path.join(ROOT, "results")
 OUT = HERE

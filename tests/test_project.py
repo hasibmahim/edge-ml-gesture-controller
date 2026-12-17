@@ -65,14 +65,14 @@ machine.I2C = FakeI2C
 machine.Pin = machine.PWM = machine.Timer = _Dummy
 sys.modules["machine"] = machine
 
-import features  # noqa: E402
-import hat  # noqa: E402
-import main as app_mod  # noqa: E402
-import collect  # noqa: E402
-import capture  # noqa: E402
-import train  # noqa: E402
-import cloud_classifier  # noqa: E402
-import plots  # noqa: E402
+import features
+import hat
+import main as app_mod
+import collect
+import capture
+import train
+import cloud_classifier
+import plots
 
 RESULTS = []
 
@@ -82,7 +82,7 @@ def test(fn):
         fn()
         RESULTS.append((fn.__name__, True, ""))
         print("PASS", fn.__name__, flush=True)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         import traceback
         traceback.print_exc()
         RESULTS.append((fn.__name__, False, repr(e)))
@@ -181,7 +181,8 @@ def imu_driver_setup_and_read():
     assert (0x1F, 0x0F) in regs                     # accel + gyro low-noise
     assert (0x21, (0x01 << 5) | 0x0A) in regs       # accel 8 g, 50 Hz
     assert (0x20, (0x01 << 5) | 0x0A) in regs       # gyro 1000 dps, 50 Hz
-    # temp, ax=+1 g (4096), ay=-0.5 g, az=0, gx=+32.8 raw -> 1 dps... use 328 -> 10 dps
+    # raw sensor bytes: temperature, then ax = +1 g (4096), ay = -0.5 g, az = 0,
+    # and gyro values where 328 raw = 10 deg/s at the 1000 dps range
     import struct
     raw = struct.pack(">7h", 0, 4096, -2048, 0, 328, -328, 3280)
     for i, b in enumerate(raw):
@@ -443,7 +444,7 @@ def hybrid_mode_offloads_only_low_confidence():
     samples = gesture_stream("shake", rng)
     clock = ManualClock()
     net, ui = FakeNet(), FakeUI()
-    # High confidence (0.95 >= 0.85): resolved locally on the edge, zero raw upload
+    # The tree is sure (0.95 >= 0.85): the Pico decides itself and sends no raw window
     app_hi = app_mod.GestureApp(FakeIMU(samples), ui, net, lambda f: (4, 0.95),
                                 STATE["model"].CLASSES, clock, device="g1", hybrid_conf=0.85)
     app_hi.set_mode("hybrid")
@@ -452,7 +453,7 @@ def hybrid_mode_offloads_only_low_confidence():
     assert not any(t == "gesture/g1/raw" for t, _ in net.sent)
     assert any(t == "gesture/g1/event" for t, _ in net.sent)
 
-    # Ambiguous confidence (0.70 < 0.85): offloaded to cloud raw stream
+    # The tree is unsure (0.70 < 0.85): the Pico sends the raw window to the server
     net2, ui2 = FakeNet(), FakeUI()
     app_lo = app_mod.GestureApp(FakeIMU(samples), ui2, net2, lambda f: (4, 0.70),
                                 STATE["model"].CLASSES, clock, device="g1", hybrid_conf=0.85)
@@ -623,7 +624,7 @@ def plots_summary_and_files():
 @test
 def cloud_classifier_over_real_broker():
     try:
-        import amqtt  # noqa: F401
+        import amqtt
     except ImportError:
         print("  (amqtt not installed: skipped)")
         return
@@ -662,7 +663,7 @@ def cloud_classifier_over_real_broker():
 @test
 def micropython_syntax_check():
     try:
-        import mpy_cross  # noqa: F401
+        import mpy_cross
     except ImportError:
         print("  (mpy-cross not installed: skipped)")
         return

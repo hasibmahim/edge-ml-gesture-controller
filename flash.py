@@ -190,7 +190,7 @@ def get_ssd1306(cache_dir):
     try:
         with urllib.request.urlopen(SSD1306_URL, timeout=30) as response:
             data = response.read()
-    except Exception as exc:  # noqa: BLE001 - any network error is a warning here
+    except Exception as exc:  # any network error is a warning here
         print("WARNING: could not download ssd1306.py (%s)." % exc)
         print("         The OLED will stay blank and the label prints over serial instead,")
         print("         but data collection still works.")
@@ -218,7 +218,7 @@ def get_umqtt(cache_dir):
     try:
         with urllib.request.urlopen(UMQTT_SIMPLE_URL, timeout=30) as response:
             data = response.read()
-    except Exception as exc:  # noqa: BLE001 - this app needs MQTT
+    except Exception as exc:  # this app needs MQTT
         raise SystemExit("Could not download umqtt.simple: %s" % exc)
     if b"class MQTTClient" not in data:
         raise SystemExit("Downloaded umqtt/simple.py does not look right")
@@ -281,7 +281,7 @@ def verify(port, banner):
                         print("Pico booted OK:", banner)
                         return
                 break
-        except Exception as exc:  # noqa: BLE001 - retry while USB settles
+        except Exception as exc:  # retry while USB settles
             last_error = exc
             time.sleep(0.5)
     else:

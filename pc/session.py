@@ -33,7 +33,7 @@ import paho.mqtt.client as mqtt
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
-from cloud_classifier import unpack_window  # noqa: E402
+from cloud_classifier import unpack_window
 
 CLASSES = ["shake", "circle", "flick_up", "flick_down", "idle"]
 HOW = {

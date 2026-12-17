@@ -3,7 +3,7 @@
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.pyplot as plt
 
 PALETTE = {
     "blue_main": "#0F4D92", "blue_secondary": "#3775BA", "blue_light": "#C9DAF0",

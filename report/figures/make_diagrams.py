@@ -1,4 +1,4 @@
-﻿"""Architecture and message-flow diagrams for the report (vector, matplotlib).
+"""Architecture and message-flow diagrams for the report (vector, matplotlib).
 
 Usage:  python report/figures/make_diagrams.py
 """
@@ -10,8 +10,8 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import style  # noqa: E402
-from style import PALETTE, plt  # noqa: E402
+import style
+from style import PALETTE, plt
 
 EDGE, CLOUD, GREY, DARK = PALETTE["blue_main"], PALETTE["orange"], "#6E6E6E", PALETTE["dark"]
 LAYER_BG = {"sense": "#EEF3FA", "net": "#F3F3F3", "data": "#FBF4EA"}

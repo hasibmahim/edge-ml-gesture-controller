@@ -1,16 +1,16 @@
-"""Train the cloud-side bidirectional GRU on the recorded windows.
+"""Train a small bidirectional GRU on the recorded windows, as a reference.
 
-The GRU is a different model from the tree on the Pico. It is the "cloud" arm
-of the edge-vs-cloud comparison: the Pico sends raw windows, this model labels
-them on the PC. It runs on the CPU by default; --device cuda uses a GPU if you
-have one.
+We never run this model on the Pico or in the live system. We only wanted to see
+if a sequence model finds much more in the raw windows than our hand-made
+features and the tree do (it did not, see the report). It runs on the CPU by
+default; --device cuda uses a GPU if you have one.
 
 Usage:
-    .venv/bin/python pc/train_gru.py "data/*.csv"
-    .venv/bin/python pc/train_gru.py "data/*.csv" --epochs 120 --hidden 32
+    python pc/train_gru.py "data/*.csv"
+    python pc/train_gru.py "data/*.csv" --epochs 120 --hidden 32
 
 Writes:
-    results/gru_model.pt        checkpoint used by gru_server.py
+    results/gru_model.pt        the trained model
     results/gru_results.csv     cross-validation summary
     results/gru_per_fold.csv    accuracy for each fold
     results/gru_predictions.csv out-of-fold predictions
@@ -38,9 +38,9 @@ ROOT = os.path.abspath(os.path.join(HERE, ".."))
 PICO = os.path.join(ROOT, "pico")
 sys.path[:0] = [PICO, HERE]
 
-import features  # noqa: E402
-from gru_model import GestureGRU  # noqa: E402
-from muon import Muon  # noqa: E402
+import features
+from gru_model import GestureGRU
+from muon import Muon
 
 
 def load_windows(paths):
