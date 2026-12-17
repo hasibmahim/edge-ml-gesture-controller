@@ -11,8 +11,8 @@ A hand-held controller. You do a gesture with the board in your hand, the Pico W
 
 The question for the report is where the recognition should run. We build it two ways with the same model and measure them:
 
-- **Edge:** the Pico classifies the gesture itself and sends only the result (about 70 bytes).
-- **Cloud:** the Pico sends the raw sensor window (903 bytes) to a server, which classifies it and replies.
+- Edge: the Pico classifies the gesture itself and sends only the result (about 70 bytes).
+- Cloud: the Pico sends the raw sensor window (903 bytes) to a server, which classifies it and replies.
 
 Gestures: shake, circle, flick up, flick down. A fifth class, "idle", is for ordinary movements that are not gestures, so the controller learns what to ignore.
 
@@ -20,7 +20,9 @@ Gestures: shake, circle, flick up, flick down. A fifth class, "idle", is for ord
 
 We have it already (photos from 6 Nov): the TKJ HAT from Computer Systems, mounted on a Raspberry Pi Pico WH (a Pico W with headers), in the red hand-held case.
 
-![Hardware Overview](docs/figures/hardware_overview.png)
+| Front | Back |
+|---|---|
+| ![Front](docs/figures/hardware_front.jpg) | ![Back](docs/figures/hardware_back.jpg) |
 
 | HAT part | Used for | Connection |
 |---|---|---|
@@ -144,7 +146,7 @@ Done:
 - The project plan (`plan/plan-group13.tex`) with the architecture diagram, handed in on 27.11.
 
 Not done yet (the project work starts now):
-- **Nothing has run on the real board.** Step 1 is the first real test.
+- Nothing has run on the real board. Step 1 is the first real test.
 - No gesture data has been recorded. `pico/model.py` is a placeholder trained on made-up gestures, and the 100% accuracy in `results/synthetic_demo/` means nothing for the real device.
 - Broker, second Pico, Node-RED, InfluxDB and Grafana for this project.
 - TLS.

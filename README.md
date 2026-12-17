@@ -15,49 +15,56 @@ Deployed model: decision tree depth 5, 14 leaves, 1.7 kB, 71 µs on the Pico (fe
 
 ---
 
-## System Architecture & Visuals
+## How it fits together
 
-### 1. Three-Layer System Architecture
-![System Architecture](plan/architecture.png)
+The three layers (sensing, network, data). Blue is the edge path, orange the cloud path:
 
-### 2. Group 13 Hardware (Pico WH + TKJ HAT in Handheld Case) & Pin Mapping
-![Hardware Overview and Pin Mapping](docs/figures/hardware_overview.png)
+![Architecture](report/figures/fig_architecture.png)
 
-### 3. 5-Class IMU Gesture Signatures & Motion-Triggered Segmentation (1.50 s Window)
-![Gesture Waveforms](docs/figures/gesture_waveforms.png)
+Our board, a Pico WH with the TKJ HAT in the red hand-held case:
 
-### 4. Edge vs. Cloud Protocol Sequence & Bandwidth Breakdown
+| Front | Back |
+|---|---|
+| ![Front](docs/figures/hardware_front.jpg) | ![Back](docs/figures/hardware_back.jpg) |
+
+What the five classes look like in the recorded windows (rotation speed, median and spread, with a few single windows):
+
+![Gestures](report/figures/fig_gestures.png)
+
+What happens for one window in each mode:
+
 ```mermaid
 sequenceDiagram
-    autonumber
-    participant IMU as ICM-42670 (50 Hz)
-    participant P1 as Pico W 1 (Controller)
-    participant B as Mosquitto Broker
-    participant CC as Cloud Classifier (PC)
-    participant P2 as Pico W 2 (Actuator)
-    participant NR as Node-RED / InfluxDB / Grafana
+    participant IMU as IMU (50 Hz)
+    participant P1 as Gesture board
+    participant B as Broker
+    participant CC as Cloud classifier (PC)
+    participant P2 as Lamp
+    participant NR as Node-RED, InfluxDB, Grafana
 
-    IMU->>P1: 75 samples × 6 axes (1.5 s window on |ω| > 60°/s)
-    alt Edge Mode (On-Device Tree)
-        P1->>P1: Extract 40 features + predict(x) (~1–5 ms)
-        P1->>B: gesture/<dev>/event (~70 B JSON, only if gesture != idle)
-        P1->>B: iot/pico2/command ("on" / "off" on flick_up / flick_down)
-        B->>P2: Toggle LED
-    else Cloud Mode (Raw Window Offload)
-        P1->>B: gesture/<dev>/raw (903 B binary int16)
-        B->>CC: Forward raw window
-        CC->>CC: Unpack + extract 40 features + predict(x)
-        CC->>B: gesture/<dev>/label ("seq,label,conf" ~38 B)
-        B->>P1: Deliver label reply
-        P1->>B: gesture/<dev>/event (~70 B JSON, if gesture != idle)
+    IMU->>P1: 1.5 s window, 75 samples x 6 axes
+    alt Edge mode
+        P1->>P1: 40 features (38 ms) and the tree (71 us)
+        P1->>B: gesture/<dev>/event, about 70 B, only for a real gesture
+        P1->>B: iot/pico2/command, on or off for the flicks
+        B->>P2: switch the LED
+    else Cloud mode
+        P1->>B: gesture/<dev>/raw, 903 B
+        B->>CC: raw window
+        CC->>CC: same features, same tree
+        CC->>B: gesture/<dev>/label, "seq,label,conf"
+        B->>P1: label
+        P1->>B: gesture/<dev>/event, only for a real gesture
     end
     P1->>B: gesture/<dev>/metrics (seq, mode, g, conf, lat_ms, bytes)
-    B->>NR: Store gestures & metrics -> Grafana dashboard
+    B->>NR: stored and shown on the dashboard
 ```
 
-![Edge vs Cloud Traffic and Baselines](docs/figures/edge_vs_cloud_comparison.png)
+Latency and bytes per window from the live session:
 
-### 5. MQTT topics
+![Latency and bytes](report/figures/fig_live_latency_bytes.png)
+
+### MQTT topics
 
 A topic is the name of the channel a message is published on. Devices never talk to each other directly: each one publishes to the broker (Mosquitto, started from `stack/`), and the broker passes every message on to the devices that subscribed to that topic. In a subscription `+` matches one level (`gesture/+/event` = events from any board) and `#` matches everything below.
 
@@ -92,7 +99,7 @@ Test the lamp without the gesture board: `python pc/fake_gesture.py shake` sends
 
 | File | Runs on | What it does |
 |---|---|---|
-| `pico/hat.py` | Pico | TKJ HAT drivers: ICM-42670 IMU, RGB LED, buzzer, buttons, OLED. MicroPython port based on the TKJHAT SDK (cite it). |
+| `pico/hat.py` | Pico | TKJ HAT drivers: ICM-42670 IMU, RGB LED, buzzer, buttons, OLED. Our MicroPython port, based on the TKJHAT SDK (cited in the report). |
 | `pico/features.py` | Pico and PC | Feature extraction (40 numbers per window) and the `Segmenter` that cuts a window when a movement starts. One shared file, so training and the device compute the same thing. |
 | `pico/collect.py` | Pico | Data collection: SW2 picks the label, SW1 arms the recorder |
 | `pico/main.py` | Pico | The gesture app: edge/cloud mode (SW2 or MQTT), outputs, MQTT events, metrics. Hybrid mode (MQTT only) is an extra. |
@@ -111,7 +118,6 @@ Test the lamp without the gesture board: `python pc/fake_gesture.py shake` sends
 | `pc/tune.py` | PC | Repeated stratified CV over tree depth and leaf size |
 | `pc/train_gru.py` | PC | Bidirectional GRU reference on raw windows (PC only, not deployed) |
 | `stack/` | Docker | Mosquitto broker, Node-RED flow (`nodered/flows.json`), InfluxDB v2 and provisioned Grafana dashboard (`grafana/dashboards/gesture_controller.json`) |
-| `docs/index.html` | Docs | GitHub Pages project website and print-to-PDF report template |
 | `PROJECT_PLAN.md` | Docs | Team outline and workflow: steps, who does what, timeline, open decisions |
 | `tests/test_project.py` | PC | 25 tests with fake hardware, stack validation, plus a real MQTT broker test |
 
@@ -167,17 +173,17 @@ imu = hat.ICM42670(i); print(imu.read())          # flat on the table: az near 1
    python tests/test_project.py
    ```
 
-## Design notes for the report and demo
+## Design notes
 
-- **Motion-triggered windows.** A window starts 0.2 s before the rotation speed passes 60 deg/s, and is classified once it is complete (1.5 s). Collection and the live app use the same `Segmenter`, so the training windows line up like the live ones. A plain sliding window was tried first: in the tests it classified half-finished shakes as "circle".
-- **Same model in both modes.** The cloud classifier imports the same `features.py` and `model.py`, so edge vs cloud compares only *where* the work happens, not the accuracy.
-- **What is measured.** Latency runs from "window complete" to "label known on the Pico", timed with `ticks_ms` on the Pico, so no clock synchronisation is needed. Bytes are MQTT payload plus topic for every message a window causes: the event in edge mode; the raw window, the label reply and the event in cloud mode. The metrics messages and the command to the second Pico are not counted. While a reply is pending, the Pico checks for it every 2 ms.
-- **Raw window size.** 6 axes × 75 samples × 2 bytes + 3 header bytes = 903 bytes, sent as int16 in mg and 0.1 deg/s. Edge mode sends about 70 bytes, and only when a gesture is recognised. Cloud mode sends and receives about 1,030 bytes for a gesture and about 960 for an idle movement.
-- **Sensor ranges.** The IMU is set to ±8 g and ±1000 deg/s, wider than the SDK default (±4 g, ±250 deg/s), because shakes and flicks would clip.
-- **Known limits.**
+- A window starts 0.2 s before the rotation speed passes 60 deg/s, and is classified once it is complete (1.5 s). Collection and the live app use the same `Segmenter`, so the training windows line up like the live ones. A plain sliding window was tried first: in the tests it classified half-finished shakes as "circle".
+- The cloud classifier imports the same `features.py` and `model.py`, so edge vs cloud compares only *where* the work happens, not the accuracy.
+- Latency runs from "window complete" to "label known on the Pico", timed with `ticks_ms` on the Pico, so no clock synchronisation is needed. Bytes are MQTT payload plus topic for every message a window causes: the event in edge mode; the raw window, the label reply and the event in cloud mode. The metrics messages and the command to the second Pico are not counted. While a reply is pending, the Pico checks for it every 2 ms.
+- A raw window is 6 axes × 75 samples × 2 bytes + 3 header bytes = 903 bytes, sent as int16 in mg and 0.1 deg/s. Edge mode sends about 70 bytes, and only when a gesture is recognised. Cloud mode sends and receives about 1,030 bytes for a gesture and about 960 for an idle movement.
+- The IMU is set to ±8 g and ±1000 deg/s, wider than the SDK default (±4 g, ±250 deg/s), because shakes and flicks would clip.
+- Known limits:
   - Feature extraction on the Pico may take long enough to delay one sample. The loop resyncs; `bench.py` measures it.
   - umqtt.simple sends at QoS 0 here. MQTT connect can block briefly when the broker is unreachable.
   - umqtt.simple does not notice a lost access point (a publish only fills a buffer). Both boards therefore check `wlan.isconnected()` in their main loop; without it they never reconnected after the hotspot came back (found in the Wi-Fi off test).
   - TLS (`MQTT_SSL` in the config) is written but not tested on hardware.
   - Hybrid mode only helps if the server runs a bigger tree: `python pc/cloud_classifier.py --model results/model_d8.py`.
-- **Credits.** The TKJHAT SDK (MIT, University of Oulu, Raisul Islam and Iván Sánchez Milara) is the reference for pins and IMU registers. scikit-learn, umqtt.simple and the ssd1306 driver are libraries. The application logic, features, exporter and evaluation are ours.
+- The TKJHAT SDK (MIT, University of Oulu, Raisul Islam and Iván Sánchez Milara) is the reference for pins and IMU registers. scikit-learn, umqtt.simple and the ssd1306 driver are libraries. The application logic, features, exporter and evaluation are ours.

@@ -12,10 +12,10 @@ docker compose up -d
 ```
 
 Services started:
-- **Mosquitto MQTT broker:** `localhost:1883`
-- **Node-RED:** `http://localhost:1880`
-- **InfluxDB v2:** `http://localhost:8086` (org `iot`, bucket `iot`)
-- **Grafana:** `http://localhost:3000` (auto-provisions the `InfluxDB` datasource and the **Group 13 — Edge-ML Gesture Controller** dashboard)
+- Mosquitto MQTT broker: `localhost:1883`
+- Node-RED: `http://localhost:1880`
+- InfluxDB v2: `http://localhost:8086` (org `iot`, bucket `iot`)
+- Grafana: `http://localhost:3000` (auto-provisions the `InfluxDB` datasource and the **Group 13 — Edge-ML Gesture Controller** dashboard)
 
 ## 2. Import the Node-RED flow (first run only)
 
