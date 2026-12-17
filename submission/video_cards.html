@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Group 13 – video cards</title>
+<style>
+  :root { --ink:#1b1f24; --mute:#5b636d; --line:#d9dde2; --edge:#0F4D92; --cloud:#C8741F; --bg:#fbfaf7; }
+  * { box-sizing:border-box; margin:0; }
+  html,body { height:100%; background:var(--bg); color:var(--ink);
+    font-family:"Segoe UI", system-ui, sans-serif; }
+  .card { display:none; height:100vh; padding:7vh 8vw; flex-direction:column; justify-content:center; gap:3.2vh; }
+  .card.on { display:flex; }
+  .kicker { font-size:2.1vh; letter-spacing:.14em; text-transform:uppercase; color:var(--mute); }
+  h1 { font-size:6.4vh; font-weight:600; line-height:1.12; max-width:24ch; }
+  h2 { font-size:3.4vh; font-weight:400; color:var(--mute); max-width:46ch; line-height:1.35; }
+  .rule { border-top:1px solid var(--line); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:4vw; }
+  .path h3 { font-size:2.6vh; font-weight:600; margin-bottom:1vh; }
+  .path p { font-size:2.4vh; line-height:1.45; color:var(--ink); }
+  .edge h3 { color:var(--edge); } .cloud h3 { color:var(--cloud); }
+  .meta { font-size:2.1vh; color:var(--mute); line-height:1.5; }
+  table { border-collapse:collapse; font-size:2.9vh; width:min(100%, 1100px); }
+  th, td { text-align:left; padding:1.3vh 2vw 1.3vh 0; border-bottom:1px solid var(--line); }
+  th { font-weight:400; color:var(--mute); font-size:2.2vh; }
+  td.e { color:var(--edge); font-weight:600; } td.c { color:var(--cloud); font-weight:600; }
+  .answer { font-size:3.4vh; line-height:1.4; max-width:52ch; }
+  .hint { position:fixed; bottom:1.5vh; right:2vw; font-size:1.5vh; color:#b8bec5; }
+</style>
+</head>
+<body>
+
+<section class="card on" id="c1">
+  <div class="kicker">521043S Internet of Things · University of Oulu · Group 13</div>
+  <h1>Edge-ML Gesture Controller</h1>
+  <h2>Where should a tiny IoT device run its own recognition: on the board, or in the cloud?</h2>
+  <div class="rule"></div>
+  <div class="two">
+    <div class="path edge"><h3>Edge</h3><p>The Pico W cuts the motion window, computes 40 features and runs a decision tree. It sends only the result.</p></div>
+    <div class="path cloud"><h3>Cloud</h3><p>The Pico W sends the raw window over MQTT. A server runs the same features and the same tree and sends the label back.</p></div>
+  </div>
+  <div class="meta">Gestures: shake · circle · flick up · flick down · idle — a second Pico W is the lamp — Mosquitto, Node-RED, InfluxDB, Grafana<br>
+  Syed Amin Al Mahim · Duong Vo · Yumish Niroula</div>
+</section>
+
+<section class="card" id="c2">
+  <div class="kicker">Results · live session, same tree in both modes</div>
+  <table>
+    <tr><th></th><th>Edge</th><th>Cloud</th></tr>
+    <tr><td>Bytes per window</td><td class="e">53 B</td><td class="c">1015 B</td></tr>
+    <tr><td>Median latency</td><td class="e">38 ms</td><td class="c">384 ms</td></tr>
+    <tr><td>Live accuracy</td><td class="e">83%</td><td class="c">95%</td></tr>
+    <tr><td>Feedback with Wi-Fi off</td><td class="e">10 of 10</td><td class="c">0 of 10</td></tr>
+  </table>
+  <p class="answer">The recognition belongs on the device: less traffic, faster, and it keeps working without the network. What still limits accuracy is how differently a gesture is done from day to day, so the next step is more varied data.</p>
+  <div class="meta">Code, data and report: github.com/hasibmahim/edge-ml-gesture-controller</div>
+</section>
+
+<div class="hint">← → switch card · F11 full screen</div>
+<script>
+  let i = 0; const cards = [...document.querySelectorAll('.card')];
+  const show = n => { i = (n + cards.length) % cards.length; cards.forEach((c, k) => c.classList.toggle('on', k === i)); };
+  addEventListener('keydown', e => {
+    if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) show(i + 1);
+    if (['ArrowLeft', 'PageUp'].includes(e.key)) show(i - 1);
+  });
+</script>
+</body>
+</html>

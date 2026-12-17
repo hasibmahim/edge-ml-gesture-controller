@@ -1,0 +1,31 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\fi
+\usepackage[hidelinks]{hyperref}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\begin{document}
+{\Large\bfseries Edge-ML Gesture Controller}\\[2pt]
+{\large Where should a tiny IoT device run its own recognition?}
+
+\medskip
+521043S Internet of Things, University of Oulu, autumn 2026\\
+Group 13: Syed Amin Al Mahim, Duong Vo, Yumish Niroula
+
+\bigskip
+{\bfseries Project repository (code, data, results and report source)}\\
+\url{https://github.com/hasibmahim/edge-ml-gesture-controller}
+
+The repository holds the Pico firmware (\texttt{pico/}, \texttt{pico2/}), the PC tools and web console (\texttt{pc/}), the Docker stack with Mosquitto, Node-RED, InfluxDB and Grafana (\texttt{stack/}), the training and evaluation data (\texttt{data/}), all measured results (\texttt{results/}), the report source and figures (\texttt{report/}) and the tests (\texttt{tests/}). The README explains how to run everything.
+
+\bigskip
+{\bfseries Demo video}\\
+Uploaded together with this file.
+\end{document}

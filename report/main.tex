@@ -88,7 +88,7 @@ Security (encryption) & partly & TLS client code on the Pico, not enabled in the
 \section{Architecture}
 \label{sec:architecture}
 
-Figure~\ref{fig:architecture} shows the system in the three layers the course uses. We kept the layers strict on purpose. The Pico only talks to the broker, never directly to the lamp or the database, so any part can be replaced without touching the others.
+Figure~\ref{fig:architecture} shows the system in the three layers the course uses~\cite{mooc}. We kept the layers strict on purpose. The Pico only talks to the broker, never directly to the lamp or the database, so any part can be replaced without touching the others.
 
 \begin{figure}[htbp]
 \centering
@@ -99,7 +99,7 @@ Figure~\ref{fig:architecture} shows the system in the three layers the course us
 
 \subsection{Sensor and device layer}
 
-The gesture board is a Pico~WH with the TKJ HAT from the Computer Systems course, in the red hand-held case. Table~\ref{tab:hardware} lists the parts we use. The IMU runs at 50~Hz. Because a gesture can start at any moment, the board does not classify a fixed clock window. It waits until the rotation speed $|\omega|$ goes over \SI{60}{\degree/s}, keeps the 10 samples from before that moment, and cuts a 1.5~s window of 75 samples on all six axes. After a window the board waits 0.3~s, and then it also needs the hand to be calm (below the gate) for another 0.3~s before a new window can start. The second rule is there because without it a long shake was cut into two windows, and the tail on its own looked like a circle. Data collection and the live app use the same segmenter, so the training windows are lined up exactly like the ones the model sees later. Figure~\ref{fig:gestures} shows what the five classes look like in these windows.
+The gesture board is a Pico~WH~\cite{picow} with the TKJ HAT from the Computer Systems course~\cite{tkjhat}, in the red hand-held case. Table~\ref{tab:hardware} lists the parts we use. The IMU runs at 50~Hz. Because a gesture can start at any moment, the board does not classify a fixed clock window. It waits until the rotation speed $|\omega|$ goes over \SI{60}{\degree/s}, keeps the 10 samples from before that moment, and cuts a 1.5~s window of 75 samples on all six axes. After a window the board waits 0.3~s, and then it also needs the hand to be calm (below the gate) for another 0.3~s before a new window can start. The second rule is there because without it a long shake was cut into two windows, and the tail on its own looked like a circle. Data collection and the live app use the same segmenter, so the training windows are lined up exactly like the ones the model sees later. Figure~\ref{fig:gestures} shows what the five classes look like in these windows.
 
 \begin{table}[htbp]
 \centering
@@ -129,7 +129,7 @@ Second Pico W + TKJ HAT (lamp) & Wi-Fi & Pico LED on/off, RGB flash, temperature
 
 \subsection{Network layer}
 
-Both Picos join a 2.4~GHz phone hotspot (the Pico W cannot join eduroam) and talk MQTT~3.1.1 to a Mosquitto broker in Docker on the laptop. Table~\ref{tab:topics} lists the topics. The gesture board uses a Last Will, so if it drops off the network the broker publishes \code{offline} for it and the dashboard sees the device disappear. Commands and status use QoS~1; the high-rate data uses QoS~0, because a late gesture is not worth retrying.
+Both Picos join a 2.4~GHz phone hotspot (the Pico W cannot join eduroam) and talk MQTT~3.1.1~\cite{mqtt311} to a Mosquitto broker~\cite{mosquitto} in Docker on the laptop. Table~\ref{tab:topics} lists the topics. The gesture board uses a Last Will, so if it drops off the network the broker publishes \code{offline} for it and the dashboard sees the device disappear. Commands and status use QoS~1; the high-rate data uses QoS~0, because a late gesture is not worth retrying.
 
 \begin{table}[htbp]
 \centering
@@ -155,7 +155,7 @@ Topic & From \(\rightarrow\) to & Payload \\
 \subsection{Data management and application layer}
 \label{sec:app}
 
-On the laptop, Docker Compose runs Mosquitto, Node-RED, InfluxDB~2.7 and Grafana~11. A Node-RED flow subscribes to events, metrics and status, turns the JSON into points with the device, mode and gesture as tags, and writes three measurements to InfluxDB (\code{gestures}, \code{metrics}, \code{device\_status}). Grafana reads them for a six-panel dashboard (Figure~\ref{fig:dashboards}).
+On the laptop, Docker Compose runs Mosquitto, Node-RED~\cite{nodered}, InfluxDB~2.7~\cite{influxdb} and Grafana~11~\cite{grafana}. A Node-RED flow subscribes to events, metrics and status, turns the JSON into points with the device, mode and gesture as tags, and writes three measurements to InfluxDB (\code{gestures}, \code{metrics}, \code{device\_status}). Grafana reads them for a six-panel dashboard (Figure~\ref{fig:dashboards}).
 
 The cloud classifier is a small Python service. It subscribes to \code{gesture/+/raw}, unpacks the window, runs the same \code{features.py} and the same generated \code{model.py} as the Pico and publishes the label back. Using the same files was a deliberate choice. If the server ran a bigger model, edge and cloud would differ in two things at once and the comparison would say nothing clear.
 
@@ -181,9 +181,9 @@ Each window becomes 40 numbers. For each of the six axes we compute the mean, st
 
 \subsection{Model and deployment}
 
-We train scikit-learn decision trees with depth 3, 5 and 8 (\code{min\_samples\_leaf=3}) in \code{pc/train.py}. With one person, leave-one-person-out is not possible, so we report stratified 5-fold cross-validation. Before fixing these settings we checked them with \code{pc/tune.py}: depths 2 to 8 against minimum leaf sizes 1 to 5, each scored on 10 different shuffles of the folds, because one split alone moves macro-F1 by a few points. Depths 4 to 8 all ended within 0.01 of each other, leaf size changed almost nothing, and the plan settings held. We also tried three extra features (the balance between the positive and negative peak on each gyro axis) to help with flick up. They did not help (0.857 against 0.868 macro-F1), so we left the features as they were. \code{pc/export\_tree.py} turns the fitted tree into nested \code{if}/\code{else} MicroPython code, so the Pico needs no ML library at all: \code{model.py} is 1.7~kB. The model also gives a confidence, the share of training windows of the predicted class in its leaf, and the board only acts on gestures with confidence at least 0.6. Every result gets its own signal on the board: a gesture shows its name, its colour on the RGB LED and a 2~kHz beep; a movement that is not a gesture shows IDLE with a dim white light and a short low tick; after 2.5~s without movement the OLED goes back to READY. The idle signal matters more than it looks: without it a user cannot tell an ignored movement from a missed one.
+We train scikit-learn~\cite{sklearn} decision trees~\cite{cart} with depth 3, 5 and 8 (\code{min\_samples\_leaf=3}) in \code{pc/train.py}. With one person, leave-one-person-out is not possible, so we report stratified 5-fold cross-validation. Before fixing these settings we checked them with \code{pc/tune.py}: depths 2 to 8 against minimum leaf sizes 1 to 5, each scored on 10 different shuffles of the folds, because one split alone moves macro-F1 by a few points. Depths 4 to 8 all ended within 0.01 of each other, leaf size changed almost nothing, and the plan settings held. We also tried three extra features (the balance between the positive and negative peak on each gyro axis) to help with flick up. They did not help (0.857 against 0.868 macro-F1), so we left the features as they were. \code{pc/export\_tree.py} turns the fitted tree into nested \code{if}/\code{else} MicroPython code, so the Pico needs no ML library at all: \code{model.py} is 1.7~kB. The model also gives a confidence, the share of training windows of the predicted class in its leaf, and the board only acts on gestures with confidence at least 0.6. Every result gets its own signal on the board: a gesture shows its name, its colour on the RGB LED and a 2~kHz beep; a movement that is not a gesture shows IDLE with a dim white light and a short low tick; after 2.5~s without movement the OLED goes back to READY. The idle signal matters more than it looks: without it a user cannot tell an ignored movement from a missed one.
 
-We compared the tree against two baselines fixed in our plan: always the most common class, and a depth-3 tree on the rotation energy alone. As an extra reference we also trained a small bidirectional GRU (8\,005 parameters) on the raw windows on a PC. It is not meant for the Pico; it only shows whether a sequence model would find much more in the data than the hand-made features.
+We compared the tree against two baselines fixed in our plan: always the most common class, and a depth-3 tree on the rotation energy alone. As an extra reference we also trained a small bidirectional GRU~\cite{gru} (8\,005 parameters) on the raw windows on a PC. It is not meant for the Pico; it only shows whether a sequence model would find much more in the data than the hand-made features.
 
 \subsection{Edge and cloud paths}
 
@@ -196,7 +196,7 @@ The latency is timed on the Pico with \code{time.ticks\_ms()}, from the moment t
 
 \subsection{Tools and libraries}
 
-MicroPython on both Picos, with \code{umqtt.simple} and the \code{ssd1306} driver from micropython-lib. The HAT driver (\code{pico/hat.py}) is our own MicroPython port; the pin numbers and the ICM-42670 register setup come from the TKJHAT SDK (MIT license, University of Oulu). On the PC: Python~3.11, paho-mqtt~2, scikit-learn~1.9, PyTorch for the GRU reference, and matplotlib for the figures. Services: \code{eclipse-mosquitto:2}, \code{influxdb:2.7}, \code{nodered/node-red:4.0} with \code{node-red-contrib-influxdb}, and \code{grafana/grafana:11.3.0}, all in one Docker Compose file. A test suite (\code{tests/test\_project.py}, 25 tests) runs the board logic against fakes, checks the cloud classifier through a real broker and checks the dashboard configuration. We used Claude Code as an AI assistant for code, figures and drafting. Every number in this report comes from the CSV files in \code{results/}.
+MicroPython~\cite{micropython} on both Picos, with \code{umqtt.simple} and the \code{ssd1306} driver from micropython-lib~\cite{micropythonlib}. The HAT driver (\code{pico/hat.py}) is our own MicroPython port; the pin numbers and the ICM-42670 register setup come from the TKJHAT SDK (MIT license, University of Oulu). On the PC: Python~3.11, paho-mqtt~2, scikit-learn~1.9, PyTorch~\cite{pytorch} for the GRU reference, and matplotlib for the figures. Services: \code{eclipse-mosquitto:2}, \code{influxdb:2.7}, \code{nodered/node-red:4.0} with \code{node-red-contrib-influxdb}, and \code{grafana/grafana:11.3.0}, all in one Docker Compose file. A test suite (\code{tests/test\_project.py}, 25 tests) runs the board logic against fakes, checks the cloud classifier through a real broker and checks the dashboard configuration. We used Claude Code as an AI assistant for code, figures and drafting. Every number in this report comes from the CSV files in \code{results/}.
 
 % =====================================================================
 \section{Evaluation}
@@ -211,7 +211,7 @@ The scenarios build on each other. The first checks that the model is good enoug
 \item Wi-Fi off. With the hotspot switched off, the person did 10 gestures in edge mode and 10 in cloud mode and counted how many still gave feedback on the board. Then the hotspot was switched on again and we measured how long the boards took to be back online at the broker.
 \item Everyday use. \EverydayMin{}~minutes of normal activity with the board in the hand and no intended gestures, in edge mode, counting false gestures.
 \end{enumerate}
-Each comparison has a decision rule from the plan, listed with its outcome in Table~\ref{tab:rules}. The controller is usable if macro-F1 is at least 0.80 and it beats both baselines, and we deploy the smallest depth within 2 points of the best. Edge uses less traffic if it sends at most a tenth of the bytes of cloud. Edge is faster if the 95\% bootstrap interval of the difference in median latency is above zero, and we call the difference noticeable only above 100~ms. Edge is robust if every gesture still gives local feedback with Wi-Fi off.
+Each comparison has a decision rule from the plan, listed with its outcome in Table~\ref{tab:rules}. The controller is usable if macro-F1 is at least 0.80 and it beats both baselines, and we deploy the smallest depth within 2 points of the best. Edge uses less traffic if it sends at most a tenth of the bytes of cloud. Edge is faster if the 95\% bootstrap interval~\cite{bootstrap} of the difference in median latency is above zero, and we call the difference noticeable only above 100~ms. Edge is robust if every gesture still gives local feedback with Wi-Fi off.
 
 % =====================================================================
 \section{Results}
@@ -323,5 +323,26 @@ Going back to the application area from the introduction: for a hand-held contro
 \section*{Work split}
 \small
 Syed Amin Al Mahim: Pico firmware, ML pipeline, evaluation, report. Duong Vo: board check, data collection, evaluation runs. Yumish Niroula: broker, lamp Pico, Node-RED, InfluxDB and Grafana.
+
+\begin{thebibliography}{99}
+\small
+\raggedright
+\setlength{\itemsep}{1pt}
+\bibitem{mooc} University of Helsinki. \emph{Introduction to the Internet of Things} (MOOC). \url{https://courses.mooc.fi/org/uh-cs/courses/introduction-to-the-internet-of-things-mooc-2024--2025}
+\bibitem{picow} Raspberry Pi Ltd. \emph{Raspberry Pi Pico W Datasheet: An RP2040-based microcontroller board with wireless}. \url{https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf}
+\bibitem{tkjhat} University of Oulu. \emph{JTKJ-PicoRTOS-Project} (TKJHAT SDK), Introduction to Computer Systems, module~2. \url{https://github.com/unioulu-ubicomp-programming-courses/JTKJ-PicoRTOS-Project}
+\bibitem{micropython} MicroPython project. \emph{MicroPython: Python for microcontrollers}. \url{https://micropython.org}
+\bibitem{micropythonlib} MicroPython contributors. \emph{micropython-lib} (umqtt.simple, ssd1306). \url{https://github.com/micropython/micropython-lib}
+\bibitem{mqtt311} A.~Banks and R.~Gupta (eds.). \emph{MQTT Version 3.1.1}. OASIS Standard, 29 October 2014. \url{https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html}
+\bibitem{mosquitto} R.~A.~Light. Mosquitto: server and client implementation of the MQTT protocol. \emph{Journal of Open Source Software}, 2(13):265, 2017. doi:10.21105/joss.00265
+\bibitem{nodered} OpenJS Foundation. \emph{Node-RED}. \url{https://nodered.org}
+\bibitem{influxdb} InfluxData. \emph{InfluxDB 2.7 documentation}. \url{https://docs.influxdata.com/influxdb/v2/}
+\bibitem{grafana} Grafana Labs. \emph{Grafana}. \url{https://grafana.com}
+\bibitem{sklearn} F.~Pedregosa et al. Scikit-learn: machine learning in Python. \emph{Journal of Machine Learning Research}, 12:2825--2830, 2011.
+\bibitem{cart} L.~Breiman, J.~H.~Friedman, R.~A.~Olshen and C.~J.~Stone. \emph{Classification and Regression Trees}. Wadsworth, 1984.
+\bibitem{gru} K.~Cho et al. Learning phrase representations using RNN encoder--decoder for statistical machine translation. In \emph{Proc.\ EMNLP}, pages 1724--1734, 2014. doi:10.3115/v1/D14-1179
+\bibitem{pytorch} A.~Paszke et al. PyTorch: an imperative style, high-performance deep learning library. In \emph{Advances in Neural Information Processing Systems 32 (NeurIPS)}, 2019.
+\bibitem{bootstrap} B.~Efron and R.~J.~Tibshirani. \emph{An Introduction to the Bootstrap}. Chapman \& Hall, 1993.
+\end{thebibliography}
 
 \end{document}
