@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "Please cite this project when using its materials."
+title: "Edge-ML Gesture Controller"
+type: software
+authors:
+  - given-names: "Syed Amin"
+    family-names: "Al Mahim"
+    orcid: "https://orcid.org/0009-0008-9974-104X"
+    affiliation: "University of Oulu"
+  - given-names: "Duong"
+    family-names: "Vo"
+    affiliation: "University of Oulu"
+  - given-names: "Yumish"
+    family-names: "Niroula"
+    affiliation: "University of Oulu"
+repository-code: "https://github.com/hasibmahim/edge-ml-gesture-controller"
+license: MIT
+date-released: 2026-12-17
